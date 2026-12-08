@@ -3,19 +3,19 @@
 Live site: https://trangle1912.github.io/pca-3d/
 
 - `index.html`: original geometric 3D simulation.
-- `student.html`: Student Performance Factors case study, using the four numeric features from ML Labs 2–4: Hours_Studied, Attendance, Previous_Scores, Sleep_Hours.
+- `student.html`: Student Performance Factors case study, using four numeric features: Hours_Studied, Attendance, Previous_Scores, Sleep_Hours.
 - `student-data.js`: all 6,607 source rows, restricted to those four features, source row number, and Exam_Score metadata. No generated or synthetic samples.
 - `pca-math.js`: symmetric eigendecomposition, population covariance, PCA scores and inverse reconstruction.
 - `student-app.js`: interactive projections and teaching sequence. No external runtime dependencies for the student case study.
 
 ## Data provenance
 
-The source is the exact CSV URL used by the Lab 2 downloader:
+Source CSV:
 https://github.com/hsmanik/Student_performance_factors/blob/main/StudentPerformanceFactors.csv
 
 Source blob SHA at import: `21bbfa398bd29ab2c08600b90bc22db24666e80a`.
 The five retained data fields are numeric and complete in all 6,607 rows. Row number is a source-file reference, not a student identifier.
-Exam_Score is excluded from PCA. Needs_Support is computed solely for post-hoc coloring using the teaching threshold Exam_Score < 65.
+Exam_Score is excluded from PCA. Needs_Support is computed solely for post-hoc coloring using the illustrative threshold Exam_Score < 65.
 
 ## Interpretation
 
