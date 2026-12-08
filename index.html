@@ -1228,6 +1228,7 @@
           <div>
             <div class="section-label">Bộ dữ liệu mẫu & thực tế</div>
             <div class="preset-list" id="preset-list">
+              <a href="student.html" class="preset-btn" style="display:block;text-decoration:none;border-color:var(--pc1);background:rgba(4,120,87,.08);">★ Case study Student Performance · 4 feature → 3D / 2D</a>
               <button class="preset-btn active" data-preset="ellipsoid">1. Ellipsoid nghiêng 3D (Tương quan)</button>
               <button class="preset-btn" data-preset="plane">2. Đĩa phẳng nghiêng (Gần 2D)</button>
               <button class="preset-btn" data-preset="iris">3. Dữ liệu thực tế Iris 3D (3 loài hoa)</button>
@@ -4393,7 +4394,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         });
 
         // Bộ dữ liệu mẫu
-        document.querySelectorAll('.preset-btn').forEach((btn) => {
+        document.querySelectorAll('.preset-btn[data-preset]').forEach((btn) => {
           btn.addEventListener('click', () => {
             document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
