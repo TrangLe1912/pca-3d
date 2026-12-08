@@ -12,11 +12,11 @@ header{padding:18px 26px;background:white;border-bottom:1px solid var(--line);di
 <script src="student-data.js" defer></script><script src="pca-math.js" defer></script><script src="student-app.js" defer></script>
 </head>
 <body>
-<header><div><div class="eyebrow">Case study · Lab 2–4</div><h1>PCA × Student Performance Factors</h1><p>Từ bốn đặc trưng quen thuộc đến một hệ tọa độ mới — và khi nào PCA <em>không</em> giúp ích.</p></div><a class="back" href="./">← Mô phỏng hình học 3D</a></header>
+<header><div><div class="eyebrow">Case study · 4 feature → 3D / 2D</div><h1>PCA × Student Performance Factors</h1><p>Từ bốn đặc trưng quen thuộc đến một hệ tọa độ mới.</p></div><a class="back" href="./">← Mô phỏng hình học 3D</a></header>
 <div id="load-error" class="load-error" hidden role="alert"></div>
 <div class="layout">
 <aside class="sidebar">
-<section class="card"><h2>Đúng bộ feature của lab</h2>
+<section class="card"><h2>Bốn feature đầu vào</h2>
 <div class="feature"><code>Hours_Studied</code><span>Giờ học</span></div>
 <div class="feature"><code>Attendance</code><span>Chuyên cần (%)</span></div>
 <div class="feature"><code>Previous_Scores</code><span>Điểm trước</span></div>
@@ -27,7 +27,7 @@ header{padding:18px 26px;background:white;border-bottom:1px solid var(--line);di
 <section class="card"><h2>Thử nghiệm</h2>
 <label class="checks"><input type="checkbox" id="standardize" checked><span>Chuẩn hóa Z-score</span></label>
 <p class="small" id="scale-note"></p>
-<label class="control"><span>Tô màu điểm theo</span><select id="color-mode"><option value="score">Exam_Score · điểm thi</option><option value="support">Needs_Support · nhãn của lab</option><option value="neutral">Một màu · PCA không dùng nhãn</option></select></label>
+<label class="control"><span>Tô màu điểm theo</span><select id="color-mode"><option value="score">Exam_Score · điểm thi</option><option value="support">Needs_Support · Exam_Score &lt; 65</option><option value="neutral">Một màu · PCA không dùng nhãn</option></select></label>
 <label class="control"><span>Số điểm được vẽ</span><select id="point-count"><option value="150">150 mẫu trải đều theo thứ tự dòng</option><option value="500" selected>500 mẫu trải đều theo thứ tự dòng</option><option value="all">Tất cả mẫu</option></select></label>
 <p class="small">PCA luôn tính trên toàn bộ mẫu hợp lệ; đổi số điểm vẽ chỉ giúp hình dễ quan sát, không tính lại mô hình.</p>
 <label class="control"><span>Ngưỡng phương sai tích lũy: <output id="threshold-label">95%</output></span><input id="threshold" type="range" min="50" max="100" value="95" step="1"></label>
@@ -35,7 +35,7 @@ header{padding:18px 26px;background:white;border-bottom:1px solid var(--line);di
 <label class="control"><span>Số PC dùng để tái tạo mẫu</span><select id="recon-k"><option value="1">1 PC</option><option value="2" selected>2 PC</option><option value="3">3 PC</option><option value="4">4 PC · đủ số chiều</option></select></label>
 <button id="export-csv" class="btn" style="width:100%">↓ Tải CSV: 4 PC + dữ liệu gốc</button>
 </section>
-<section class="card"><h2>Cầu nối với bài lab</h2><p class="small">Lab 2–4 dùng đúng 4 feature này cho KNN, GaussianNB và Decision Tree. Lab 5 thêm Tutoring_Sessions thành 5 feature; chế độ này chỉ xét bộ 4 feature.</p><p class="small">Đây là EDA trên toàn bộ dữ liệu. Khi đánh giá mô hình dự đoán, hãy chia train/test trước và chỉ fit scaler + PCA trên train.</p><a href="https://github.com/TrangLe1912/ml-lab02-knn-starter/blob/main/Lab02_KNN.ipynb" target="_blank" rel="noopener">Xem notebook Lab 2 ↗</a></section>
+<section class="card"><h2>Phạm vi phân tích</h2><p class="small">Đây là EDA trên toàn bộ dữ liệu. Khi đánh giá mô hình dự đoán, hãy chia train/test trước và chỉ fit scaler + PCA trên train.</p></section>
 </aside>
 <main>
 <nav class="steps" aria-label="Các bước PCA"><button data-step="0">1. Dữ liệu 4D</button><button data-step="1">2. Chuẩn hóa</button><button data-step="2">3. Tìm PC</button><button data-step="3">4. Chiếu 3D</button><button data-step="4">5. Chiếu 2D</button><button data-step="5">6. Tái tạo</button></nav>
@@ -49,24 +49,30 @@ header{padding:18px 26px;background:white;border-bottom:1px solid var(--line);di
 </div>
 <div class="legend" id="color-legend"></div><p class="small" id="drawn-count"></p>
 <p class="note warning">Không có hình vẽ trực tiếp của không gian 4D ở đây. Hai hình đều là phép chiếu từ cùng 4 đặc trưng; hình 3D cũng đã mất thông tin của PC4. Thang hiển thị có thể thu phóng để dễ nhìn, số liệu PCA không đổi.</p>
-<p class="question" id="step-question"></p><details id="answer"><summary>Gợi ý thảo luận</summary><p id="step-answer" class="small"></p></details>
+<p class="question" id="step-question"></p>
 <div class="inspector"><div class="step-num" id="selected-id"></div><p class="small">Chọn một điểm trên hình hoặc đổi số dòng gốc để đối chiếu.</p><label class="control"><span>Dòng gốc cần xem (1–6607)</span><input id="row-picker" type="number" value="1" min="1" max="6607" style="width:110px;padding:6px;border:1px solid #b4c7d2;border-radius:6px"></label><div class="table-wrap" id="selected-table"></div><p id="sample-meta" class="small"></p><p id="sample-error" class="small"></p></div>
 </section>
 <div class="tables">
 <section class="card"><h2>Đọc đủ cả bốn thành phần</h2><div class="table-wrap"><table><thead><tr><th>PC</th><th>λ (1/N)</th><th>Phương sai</th><th>Tích lũy</th><th>r với Exam_Score*</th></tr></thead><tbody id="variance-table"></tbody></table></div><p class="small">Ngưỡng chọn k xét cả 4 PC. Giữ 95% phương sai không đồng nghĩa dự đoán chính xác 95%. * Tương quan Pearson giữa score của PC và Exam_Score, chỉ để đối chiếu sau PCA.</p><p class="note" id="mse-note"></p></section>
-<section class="card"><h2>Hệ số PC theo tên feature</h2><div class="table-wrap"><table class="matrix"><thead><tr><th>Feature</th><th>PC1</th><th>PC2</th><th>PC3</th><th>PC4</th></tr></thead><tbody id="coeff-table"></tbody></table></div><p class="small" id="coeff-note"></p><p class="note warning" id="coeff-warning" hidden></p><div class="formula" id="pc1-equation"></div><p class="small">Đây là hệ số eigenvector (trọng số tạo score), không phải feature importance hay hệ số tương quan loading. Đảo dấu cả một PC không đổi thông tin của phép chiếu.</p></section>
+<section class="card"><h2>Hệ số PC theo tên feature</h2><div class="table-wrap"><table class="matrix"><thead><tr><th>Feature</th><th>PC1</th><th>PC2</th><th>PC3</th><th>PC4</th></tr></thead><tbody id="coeff-table"></tbody></table></div><p class="small" id="coeff-note"></p><div class="formula" id="pc1-equation"></div><p class="small">Đây là hệ số eigenvector (trọng số tạo score), không phải feature importance hay hệ số tương quan loading. Đảo dấu cả một PC không đổi thông tin của phép chiếu.</p></section>
 </div>
-<section class="card" id="stability-card"><h2>Có nên diễn giải các PC không?</h2>
-<p class="small">Hai phép kiểm tra nên làm trước khi đọc bảng hệ số. Nếu các feature gần như không tương quan, các λ sẽ gần bằng nhau và hướng của PC gần như tuỳ ý.</p>
+<section class="card" id="stability-card"><h2>Kiểm tra trước khi diễn giải</h2>
+<p class="small">Hai phép kiểm tra dưới đây là dữ kiện để em tự đánh giá có nên đọc ý nghĩa từ bảng hệ số PC hay không. Hãy xem ở cả hai chế độ: bật và tắt Z-score.</p>
 <div class="tables">
-<div><h3>1. Tương quan Pearson giữa các feature</h3><div class="table-wrap" id="corr-table"></div><p class="small" id="corr-note"></p></div>
-<div><h3>2. Độ ổn định hướng PC (bootstrap <span id="boot-b">200</span> lần)</h3><div class="table-wrap" id="stab-table"></div><p class="small">Lấy mẫu lại có hoàn lại N dòng, tính lại PCA với cùng chế độ chuẩn hóa, rồi đo góc giữa PC mới và PC trên toàn bộ dữ liệu (bỏ qua dấu). Góc nhỏ: hướng PC đáng tin. Góc lớn: hệ số chủ yếu là nhiễu.</p></div>
+<div><h3>1. Tương quan Pearson giữa các feature</h3><div class="table-wrap" id="corr-table"></div><p class="small">Ma trận này tính trên dữ liệu gốc, không đổi khi bật/tắt Z-score.</p></div>
+<div><h3>2. Độ ổn định hướng PC (bootstrap <span id="boot-b">200</span> lần)</h3><div class="table-wrap" id="stab-table"></div><p class="small">Cách tính: lấy mẫu lại có hoàn lại N dòng, tính lại PCA với cùng chế độ chuẩn hóa, rồi đo góc giữa PC mới và PC tương ứng trên toàn bộ dữ liệu (bỏ qua dấu). Góc càng nhỏ, hướng PC càng lặp lại được giữa các lần lấy mẫu.</p></div>
 </div>
-<p class="note warning" id="structure-note"></p>
+<h3>Câu hỏi suy ngẫm</h3>
+<ol class="lessons">
+<li>So sánh bốn giá trị λ khi bật Z-score. Chúng chênh nhau nhiều hay ít? Điều đó liên quan gì tới ma trận tương quan bên trái?</li>
+<li>Đọc bảng góc lệch bootstrap ở cả hai chế độ. Em có nên dựa vào dấu và độ lớn của hệ số PC1 để đặt tên hay giải thích ý nghĩa cho PC1 không? Vì sao?</li>
+<li>Khi tắt Z-score, đối chiếu bảng hệ số PC với cột phương sai ở mục “Trước và sau chuẩn hóa”. Em nhận thấy điều gì? Phần trăm phương sai giữ lại ở chế độ này đến từ đâu?</li>
+<li>Xem cột “r với Exam_Score” trong bảng phổ. PC nào liên quan nhiều nhất tới điểm thi, và hình 2D có giữ PC đó không? Điều này gợi ý gì về việc giảm chiều bằng PCA trước khi huấn luyện mô hình có giám sát?</li>
+<li>So sánh phổ λ ở đây với preset “Ellipsoid nghiêng” trong mô phỏng hình học. Khi nào PCA giúp nén dữ liệu hiệu quả?</li>
+</ol>
 </section>
-<section class="card"><h2>Bài học rút ra từ case study</h2><ul class="lessons" id="lessons"></ul></section>
 <section class="card"><h2>Trước và sau chuẩn hóa</h2><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Trung bình μ</th><th>Độ lệch chuẩn σ</th><th>Phương sai gốc</th><th>Phương sai đưa vào PCA</th></tr></thead><tbody id="scale-table"></tbody></table></div><details><summary>Ma trận hiệp phương sai đang dùng</summary><div class="table-wrap" id="cov-table"></div></details><p class="small">Dịch tâm luôn thực hiện. Bật Z-score thì chia thêm σ; tắt Z-score vẫn trừ μ. σ và ma trận hiệp phương sai ở đây dùng mẫu số N, phù hợp StandardScaler cho σ. sklearn PCA báo explained_variance_ với N−1; tỷ lệ phương sai giải thích không đổi.</p></section>
 </main></div>
-<footer><strong>Nguồn và phạm vi:</strong> dữ liệu thật từ <a class="source-link" href="https://github.com/hsmanik/Student_performance_factors/blob/main/StudentPerformanceFactors.csv" target="_blank" rel="noopener">Student_performance_factors/StudentPerformanceFactors.csv</a>, cùng nguồn tải của Lab 2. Chỉ nhúng bốn feature và Exam_Score; số dòng gốc là mã tham chiếu, không phải MSSV. Needs_Support = 1 khi Exam_Score &lt; 65 là nhãn giảng dạy của lab. Màu điểm không thể hiện quan hệ nhân quả hay quyết định hỗ trợ sinh viên thực tế.</footer>
+<footer><strong>Nguồn và phạm vi:</strong> dữ liệu từ <a class="source-link" href="https://github.com/hsmanik/Student_performance_factors/blob/main/StudentPerformanceFactors.csv" target="_blank" rel="noopener">Student_performance_factors/StudentPerformanceFactors.csv</a>. Chỉ nhúng bốn feature và Exam_Score; số dòng gốc là mã tham chiếu, không phải MSSV. Needs_Support = 1 khi Exam_Score &lt; 65 là nhãn quy ước dùng để minh hoạ, không phải tiêu chí chính thức. Màu điểm không thể hiện quan hệ nhân quả hay quyết định hỗ trợ sinh viên thực tế.</footer>
 <div id="tooltip" class="tooltip" hidden></div>
 </body></html>
