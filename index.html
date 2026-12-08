@@ -1,0 +1,4825 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D Thuật Toán PCA — Phòng Thí Nghiệm Trực Quan</title>
+
+  <!-- Tải Three.js r128 bản UMD ổn định (tự động dùng bộ dựng 3D Canvas 2D HiDPI nếu không có WebGL/CDN) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+
+  <style>
+    /* =====================================================================
+       1. HỆ THỐNG BIẾN MÀU (NỀN SÁNG MẶC ĐỊNH — CHỮ ĐẬM TƯƠNG PHẢN CAO)
+       ===================================================================== */
+    :root, [data-theme="light"] {
+      --bg-deep: #f1f5f9;
+      --bg-viewport: radial-gradient(circle at 50% 45%, #ffffff 0%, #f8fafc 52%, #e2e8f0 100%);
+      --bg-topbar: #ffffff;
+      --bg-panel: #ffffff;
+      --bg-card: #ffffff;
+      --bg-subcard: #f8fafc;
+      --bg-input: #ffffff;
+      --bg-btn: #f8fafc;
+      --bg-btn-hover: #e2e8f0;
+      --bg-tabs: #e2e8f0;
+      --bg-hud: rgba(255, 255, 255, 0.94);
+      --bg-label: rgba(255, 255, 255, 0.95);
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.16);
+
+      /* Chữ đậm sắc nét trên nền sáng */
+      --text-main: #020617;
+      --text-body: #1e293b;
+      --text-sub: #1e293b;
+      --text-muted: #334155;
+      --placeholder: #475569;
+
+      /* Màu nhấn & trục PCA đậm */
+      --pc1: #047857;
+      --pc2: #b45309;
+      --pc3: #be123c;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --violet: #6d28d9;
+      --danger: #b91c1c;
+      --gold: #a16207;
+
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-deep: #0b1120;
+      --bg-viewport: radial-gradient(circle at 50% 45%, #162238 0%, #0f172a 50%, #090e1a 100%);
+      --bg-topbar: #0f172a;
+      --bg-panel: #0f172a;
+      --bg-card: #1e293b;
+      --bg-subcard: #0f172a;
+      --bg-input: #0b1120;
+      --bg-btn: #1e293b;
+      --bg-btn-hover: #334155;
+      --bg-tabs: #020617;
+      --bg-hud: rgba(15, 23, 42, 0.9);
+      --bg-label: rgba(15, 23, 42, 0.92);
+      --border: #334155;
+      --border-strong: #475569;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 20px 50px rgba(0, 0, 0, 0.65);
+
+      --text-main: #f8fafc;
+      --text-body: #e2e8f0;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --placeholder: #94a3b8;
+
+      --pc1: #10b981;
+      --pc2: #f59e0b;
+      --pc3: #f43f5e;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --violet: #a78bfa;
+      --danger: #fb7185;
+      --gold: #facc15;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-viewport);
+    }
+
+    /* =====================================================================
+       2. THANH CÔNG CỤ TRÊN CÙNG
+       ===================================================================== */
+    .topbar {
+      height: 54px;
+      min-height: 54px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-topbar);
+      border-bottom: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      z-index: 30;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--pc1);
+      box-shadow: 0 0 10px var(--pc1);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-title span {
+      color: var(--pc1);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      display: block;
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+
+    /* =====================================================================
+       3. HỆ THỐNG NÚT BẤM
+       ===================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-btn);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .btn:hover {
+      background: var(--bg-btn-hover);
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-icon {
+      padding: 6px 9px;
+    }
+
+    .btn-primary {
+      background: rgba(4, 120, 87, 0.12);
+      border-color: var(--pc1);
+      color: var(--pc1);
+    }
+
+    .btn-primary:hover {
+      background: rgba(4, 120, 87, 0.22);
+    }
+
+    .btn-accent {
+      background: rgba(29, 78, 216, 0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-accent:hover {
+      background: rgba(29, 78, 216, 0.2);
+    }
+
+    .btn-violet {
+      background: rgba(109, 40, 217, 0.1);
+      border-color: var(--violet);
+      color: var(--violet);
+    }
+
+    .btn-violet:hover {
+      background: rgba(109, 40, 217, 0.2);
+    }
+
+    .btn-amber {
+      background: rgba(180, 83, 9, 0.12);
+      border-color: var(--pc2);
+      color: var(--pc2);
+    }
+
+    .btn-amber:hover {
+      background: rgba(180, 83, 9, 0.22);
+    }
+
+    .btn-solid-emerald {
+      background: var(--pc1);
+      border-color: var(--pc1);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-solid-emerald:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-solid-sky {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-solid-sky:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-danger-ghost {
+      background: rgba(185, 28, 28, 0.08);
+      border-color: var(--danger);
+      color: var(--danger);
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .btn-danger-ghost:hover {
+      background: rgba(185, 28, 28, 0.18);
+    }
+
+    .btn-active {
+      background: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: #ffffff !important;
+    }
+
+    /* =====================================================================
+       4. BỐ CỤC 3 CỘT CHÍNH
+       ===================================================================== */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .side-panel {
+      width: 318px;
+      min-width: 292px;
+      max-width: 336px;
+      height: 100%;
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+      transition: margin 0.22s ease, transform 0.22s ease, opacity 0.2s ease;
+    }
+
+    .side-panel.left {
+      border-right: 1.5px solid var(--border);
+    }
+
+    .side-panel.right {
+      border-left: 1.5px solid var(--border);
+    }
+
+    .side-panel.collapsed.left {
+      margin-left: -318px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .side-panel.collapsed.right {
+      margin-right: -318px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      padding: 9px 10px;
+      border-bottom: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .panel-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .panel-body::-webkit-scrollbar,
+    .points-scroll::-webkit-scrollbar,
+    .modal-body::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .panel-body::-webkit-scrollbar-thumb,
+    .points-scroll::-webkit-scrollbar-thumb,
+    .modal-body::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 99px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: var(--bg-tabs);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      flex: 1;
+      gap: 3px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 5px 6px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-card);
+      color: var(--accent);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* =====================================================================
+       5. KHUNG 3D VIEWPORT TRUNG TÂM
+       ===================================================================== */
+    #viewport-container {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #viewport-container:active {
+      cursor: grabbing;
+    }
+
+    #viewport-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 6;
+    }
+
+    .label-3d {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--bg-label);
+      border: 1.5px solid var(--border-strong);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .viewport-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 8;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--bg-hud);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .hud-pill.active-pill {
+      border-color: var(--violet);
+      color: var(--violet);
+      background: var(--bg-card);
+    }
+
+    .hud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pc1);
+    }
+
+    .viewport-legend {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      padding: 6px 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-hud);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      pointer-events: none;
+      z-index: 8;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    /* =====================================================================
+       6. CÁC THÀNH PHẦN ĐIỀU KHIỂN, THẺ & BIỂU ĐỒ
+       ===================================================================== */
+    .section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .preset-btn {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background: var(--bg-subcard);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .preset-btn:hover {
+      background: var(--bg-btn-hover);
+      border-color: var(--border-strong);
+    }
+
+    .preset-btn.active {
+      background: rgba(29, 78, 216, 0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-top: 10px;
+      border-top: 1.5px solid var(--border);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--border);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      gap: 8px;
+    }
+
+    .toggle-row input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .note-box {
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subcard);
+      border: 1.5px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-body);
+      line-height: 1.45;
+    }
+
+    .formula-box {
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subcard);
+      border: 1.5px dashed var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .formula-box:empty { display: none; }
+
+    .note-box.amber {
+      background: rgba(180, 83, 9, 0.1);
+      border-color: var(--pc2);
+      color: var(--text-main);
+    }
+
+    /* Form nhập điểm thủ công */
+    .coord-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .input-box, .textarea-box {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .input-box::placeholder, .textarea-box::placeholder {
+      color: var(--placeholder);
+      font-weight: 500;
+    }
+
+    .input-box:focus, .textarea-box:focus {
+      border-color: var(--accent);
+    }
+
+    .textarea-box {
+      resize: vertical;
+      min-height: 62px;
+      font-size: 11.5px;
+    }
+
+    .radio-row {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .radio-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .radio-row input {
+      accent-color: var(--accent);
+    }
+
+    .points-scroll {
+      max-height: 195px;
+      overflow-y: auto;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subcard);
+    }
+
+    .point-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .point-item:last-child {
+      border-bottom: none;
+    }
+
+    .point-item:hover, .point-item.selected {
+      background: rgba(29, 78, 216, 0.12);
+    }
+
+    .point-idx {
+      color: var(--text-muted);
+      font-weight: 700;
+      width: 32px;
+      flex-shrink: 0;
+    }
+
+    .point-coords {
+      flex: 1;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .point-del {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .point-del:hover {
+      color: var(--danger);
+      background: rgba(185, 28, 28, 0.15);
+    }
+
+    /* Thẻ thông số toán học */
+    .card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .metric-card {
+      background: var(--bg-subcard);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 7px 6px;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .warning-banner {
+      padding: 8px 10px;
+      border-radius: var(--radius-md);
+      background: rgba(180, 83, 9, 0.12);
+      border: 1.5px solid var(--pc2);
+      color: var(--text-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .warning-banner.show {
+      display: block;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--border);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .chart-canvas {
+      display: block;
+      width: 100%;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+    }
+
+    .cov-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .cov-cell {
+      padding: 5px 4px;
+      border-radius: 6px;
+      background: var(--bg-subcard);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    .cov-cell.diag {
+      background: rgba(29, 78, 216, 0.1);
+      color: var(--accent);
+      font-weight: 800;
+      border-color: var(--accent);
+    }
+
+    .eigen-row {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: var(--bg-subcard);
+      border: 1.5px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 5px;
+    }
+
+    .eigen-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .identity-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 7px;
+      border-radius: 6px;
+      background: var(--bg-subcard);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 5px;
+    }
+
+    /* =====================================================================
+       7. THANH MÔ PHỎNG 7 BƯỚC DƯỚI ĐÁY
+       ===================================================================== */
+    .bottom-dock {
+      padding: 9px 12px;
+      background: var(--bg-topbar);
+      border-top: 1.5px solid var(--border);
+      box-shadow: 0 -1px 3px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 30;
+    }
+
+    .dock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .step-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      flex: 1 1 0;
+      min-width: 0;
+      scrollbar-width: thin;
+    }
+
+    .dock-row > div:first-child,
+    .proj-slider-wrap { flex-shrink: 0; }
+
+    .dock-row { flex-wrap: nowrap; }
+
+    .step-pill .sp-short { display: none; }
+
+    @media (max-width: 1500px) {
+      .step-pill { padding: 6px 9px; font-size: 11.5px; }
+      .step-pill .sp-long { display: none; }
+      .step-pill .sp-short { display: inline; }
+      .proj-slider-wrap { min-width: 180px; gap: 7px; }
+    }
+
+    .step-pill {
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg-btn);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .step-pill:hover {
+      background: var(--bg-btn-hover);
+    }
+
+    .step-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(29, 78, 216, 0.35);
+    }
+
+    .proj-slider-wrap {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-subcard);
+      border: 1.5px solid var(--border-strong);
+      padding: 5px 11px;
+      border-radius: var(--radius-md);
+      min-width: 235px;
+    }
+
+    .proj-slider-wrap.visible {
+      display: flex;
+    }
+
+    /* =====================================================================
+       8. MODAL XUẤT DỮ LIỆU & TOAST
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 740px;
+      max-height: 90vh;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1.5px solid var(--border);
+      background: var(--bg-subcard);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .export-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .preview-table-wrap {
+      overflow-x: auto;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+    }
+
+    table.preview-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    table.preview-table th {
+      background: var(--bg-subcard);
+      color: var(--text-main);
+      font-weight: 800;
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1.5px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.preview-table td {
+      padding: 6px 9px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    #toast-container {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 8px 16px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg-card);
+      border: 2px solid var(--accent);
+      color: var(--text-main);
+      box-shadow: var(--shadow-md);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+
+    .toast.success {
+      border-color: var(--pc1);
+      color: var(--pc1);
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 1120px) {
+      .side-panel {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        box-shadow: var(--shadow-md);
+      }
+      .side-panel.left { left: 0; }
+      .side-panel.right { right: 0; }
+      .side-panel.collapsed.left {
+        margin-left: 0;
+        transform: translateX(-105%);
+      }
+      .side-panel.collapsed.right {
+        margin-right: 0;
+        transform: translateX(105%);
+      }
+      .hide-md { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      .dock-row { flex-wrap: wrap; }
+      .step-pills { flex-basis: 100%; order: 3; }
+      .brand-sub, .hide-sm { display: none; }
+      .export-grid { grid-template-columns: 1fr; }
+      .proj-slider-wrap { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="topbar">
+      <div class="brand-group">
+        <button id="btn-toggle-left" class="btn btn-icon" title="Đóng/Mở Bảng điều khiển">☰</button>
+        <div class="brand-dot"></div>
+        <div>
+          <h1 class="brand-title">Mô Phỏng 3D <span>PCA</span></h1>
+          <span class="brand-sub">Phòng Thí Nghiệm Phân Tích Thành Phần Chính</span>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <button id="btn-cam-3d" class="btn" title="Về góc nhìn 3D mặc định">Góc nhìn 3D</button>
+        <button id="btn-cam-pc12" class="btn btn-accent" title="Nhìn thẳng vuông góc vào mặt phẳng PC1–PC2">Mặt phẳng PC1-PC2</button>
+        <button id="btn-cam-pc1" class="btn btn-primary hide-sm" title="Quan sát trực diện trục PC1">Trục PC1</button>
+        <button id="btn-autorotate" class="btn hide-md" title="Tự động xoay camera chậm">Tự xoay</button>
+        <button id="btn-snapshot" class="btn btn-violet hide-sm" title="Chụp ảnh màn hình 3D độ phân giải cao (.PNG)">Chụp ảnh PNG</button>
+        <button id="btn-open-export" class="btn btn-solid-emerald" title="Xuất dữ liệu sau khi giảm chiều">Xuất dữ liệu PCA</button>
+        <button id="btn-theme" class="btn btn-icon" title="Chuyển đổi giao diện Sáng / Tối">🌙</button>
+        <button id="btn-toggle-right" class="btn btn-icon" title="Đóng/Mở Bảng phân tích">📊</button>
+      </div>
+    </header>
+
+    <!-- KHU VỰC CHÍNH: BẢNG TRÁI + KHUNG 3D + BẢNG PHẢI -->
+    <main class="workspace">
+      <!-- BẢNG ĐIỀU KHIỂN TRÁI (3 TABS: DỮ LIỆU / THỬ NGHIỆM / NHẬP TAY) -->
+      <aside id="left-panel" class="side-panel left">
+        <div class="panel-header">
+          <div class="tabs">
+            <button id="tab-btn-data" class="tab-btn active">Dữ liệu</button>
+            <button id="tab-btn-lab" class="tab-btn">Thử nghiệm</button>
+            <button id="tab-btn-manual" class="tab-btn">Nhập tay</button>
+          </div>
+          <button id="btn-close-left" class="btn btn-icon" style="padding:4px 7px;" title="Thu gọn">✕</button>
+        </div>
+
+        <!-- TAB 1: DỮ LIỆU & CHUẨN HÓA Z-SCORE -->
+        <div id="tab-data" class="panel-body">
+          <div>
+            <div class="section-label">Bộ dữ liệu mẫu & thực tế</div>
+            <div class="preset-list" id="preset-list">
+              <button class="preset-btn active" data-preset="ellipsoid">1. Ellipsoid nghiêng 3D (Tương quan)</button>
+              <button class="preset-btn" data-preset="plane">2. Đĩa phẳng nghiêng (Gần 2D)</button>
+              <button class="preset-btn" data-preset="iris">3. Dữ liệu thực tế Iris 3D (3 loài hoa)</button>
+              <button class="preset-btn" data-preset="scale_bias">4. Thang đo lệch (Scale Bias — X ×10)</button>
+              <button class="preset-btn" data-preset="clusters">5. Ba cụm phân tách (3 Clusters)</button>
+              <button class="preset-btn" data-preset="outliers">6. Hình cầu nhiễu & điểm ngoại lai</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="section-label">Tiền xử lý & Thang đo</div>
+            <label class="toggle-row">
+              <span>Chuẩn hóa Z-score: x' = (x−μ)/σ</span>
+              <input type="checkbox" id="chk-zscore" />
+            </label>
+            <div id="zscore-note" class="note-box">
+              Đang tắt: PCA tính trên <strong>Ma trận hiệp phương sai</strong> (nhạy với đơn vị đo). Bật lên để chuyển sang <strong>Ma trận tương quan</strong>.
+            </div>
+            <button id="btn-scale-x" class="btn btn-amber" style="width:100%;">
+              ↔ Phóng đại trục X ×3 (Thử lệch thang đo)
+            </button>
+          </div>
+
+          <div class="control-group" id="synthetic-controls">
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Số lượng điểm (N)</span>
+                <span id="lbl-count" class="mono" style="color:var(--accent);font-weight:800;">75</span>
+              </div>
+              <input id="slider-count" type="range" min="18" max="150" step="3" value="75" />
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-header">
+                <span>Độ nhiễu / phân tán</span>
+                <span id="lbl-noise" class="mono" style="color:var(--accent);font-weight:800;">0.30</span>
+              </div>
+              <input id="slider-noise" type="range" min="0.05" max="1.00" step="0.05" value="0.30" />
+            </div>
+
+            <button id="btn-regenerate" class="btn btn-accent" style="width:100%;">
+              ↻ Tạo lại ngẫu nhiên
+            </button>
+          </div>
+
+          <div class="control-group">
+            <div class="section-label">Tùy chọn hiển thị 3D</div>
+            <label class="toggle-row">
+              <span>Hiện lưới & trục XYZ</span>
+              <input type="checkbox" id="chk-axes" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Hiện mặt phẳng PC1–PC2</span>
+              <input type="checkbox" id="chk-plane" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Ellipsoid hiệp phương sai (2σ)</span>
+              <input type="checkbox" id="chk-ellipsoid" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Hiện đoạn sai số chiếu</span>
+              <input type="checkbox" id="chk-residuals" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Hiện điểm gốc mờ</span>
+              <input type="checkbox" id="chk-ghost" checked />
+            </label>
+            <label class="toggle-row">
+              <span>Nhãn màu cụm (Cluster colors)</span>
+              <input type="checkbox" id="chk-clusters" checked />
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: PHÒNG THÍ NGHIỆM (TỰ XOAY TRỤC + PHÁT HIỆN BẤT THƯỜNG) -->
+        <div id="tab-lab" class="panel-body hidden">
+          <div class="card" style="border-color:var(--accent);">
+            <div class="section-label" style="color:var(--accent);">Thí nghiệm 1: Tự xoay trục tìm PC1</div>
+            <label class="toggle-row" style="margin-bottom:8px;">
+              <span>Bật chế độ tự xoay trục 1D</span>
+              <input type="checkbox" id="chk-custom-axis" />
+            </label>
+
+            <div class="slider-row" style="margin-bottom:7px;">
+              <div class="slider-header">
+                <span>Góc phương vị Azimuth (θ)</span>
+                <span id="lbl-azim" class="mono" style="color:var(--accent);font-weight:800;">45°</span>
+              </div>
+              <input id="slider-azim" type="range" min="0" max="360" step="1" value="45" />
+            </div>
+
+            <div class="slider-row" style="margin-bottom:9px;">
+              <div class="slider-header">
+                <span>Góc ngẩng Elevation (φ)</span>
+                <span id="lbl-elev" class="mono" style="color:var(--accent);font-weight:800;">20°</span>
+              </div>
+              <input id="slider-elev" type="range" min="-90" max="90" step="1" value="20" />
+            </div>
+
+            <div class="metrics-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:8px;">
+              <div class="metric-card">
+                <div class="metric-label">Phương sai trục bạn</div>
+                <div id="lab-var-user" class="metric-val" style="color:var(--violet);">0.0%</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Tối ưu PC1</div>
+                <div id="lab-var-opt" class="metric-val" style="color:var(--pc1);">0.0%</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">MSE trục bạn</div>
+                <div id="lab-mse-user" class="metric-val" style="color:var(--danger);">0.000</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">MSE tối ưu PC1</div>
+                <div id="lab-mse-opt" class="metric-val" style="color:var(--pc1);">0.000</div>
+              </div>
+            </div>
+
+            <div style="margin-bottom:9px;">
+              <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;margin-bottom:4px;">
+                <span style="color:var(--text-sub);">Hiệu suất so với PC1 tối ưu</span>
+                <span id="lab-eff-lbl" class="mono" style="color:var(--pc1);font-weight:800;">0.0%</span>
+              </div>
+              <div class="bar-track">
+                <div id="lab-eff-bar" class="bar-fill" style="width:0%;background:linear-gradient(90deg, #6d28d9, #1d4ed8, #047857);"></div>
+              </div>
+            </div>
+
+            <button id="btn-snap-pc1" class="btn btn-solid-emerald" style="width:100%;">
+              ✦ Khớp tối ưu PC1 (Tự động xoay)
+            </button>
+          </div>
+
+          <div class="card" style="border-color:var(--danger);">
+            <div class="section-label" style="color:var(--danger);">Thí nghiệm 2: Phát hiện bất thường</div>
+            <label class="toggle-row" style="margin-bottom:8px;">
+              <span>Bật phát hiện điểm bất thường</span>
+              <input type="checkbox" id="chk-anomaly" />
+            </label>
+
+            <div class="radio-row" style="margin-bottom:8px;">
+              <span>Không gian chiếu:</span>
+              <label><input type="radio" name="anom-k" value="2" checked /> k = 2 (2D)</label>
+              <label><input type="radio" name="anom-k" value="1" /> k = 1 (1D)</label>
+            </div>
+
+            <div class="slider-row" style="margin-bottom:9px;">
+              <div class="slider-header">
+                <span>Ngưỡng τ (bội số của RMS sai số)</span>
+                <span id="lbl-thresh" class="mono" style="color:var(--danger);font-weight:800;">2.5 ×</span>
+              </div>
+              <input id="slider-thresh" type="range" min="0.5" max="6.0" step="0.1" value="2.5" />
+              <div id="thresh-abs" style="font-size:11px;font-weight:600;color:var(--text-sub);margin-top:3px;">
+                Điểm bất thường khi eᵢ &gt; τ·RMS, với RMS = √(Σ λ bị bỏ).
+              </div>
+            </div>
+
+            <div class="metrics-grid" style="margin-bottom:9px;">
+              <div class="metric-card">
+                <div class="metric-label">Bất thường</div>
+                <div id="anom-count" class="metric-val" style="color:var(--danger);">0</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Tỷ lệ</div>
+                <div id="anom-pct" class="metric-val" style="color:var(--danger);">0.0%</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Sai số Max</div>
+                <div id="anom-max" class="metric-val" style="color:var(--pc2);">0.00</div>
+              </div>
+            </div>
+
+            <button id="btn-inject-anomalies" class="btn btn-danger-ghost" style="width:100%;padding:7px 10px;font-size:12px;">
+              +3 điểm bất thường (Ngoại lai ngoài mặt phẳng)
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: NHẬP & CHỈNH SỬA ĐIỂM THỦ CÔNG -->
+        <div id="tab-manual" class="panel-body hidden">
+          <div class="card" style="border-color:var(--violet);">
+            <div class="section-label" style="color:var(--violet);">Biến đổi điểm mới (không huấn luyện lại)</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-body);margin-bottom:6px;">
+              Dùng μ, σ, V đã học từ dữ liệu hiện có để biến đổi một điểm mới, giống <span class="mono">pca.transform()</span> trong sklearn. Điểm này <strong>không</strong> được đưa vào để tính lại PCA. Nó hiện trên khung 3D (★ mới) và trên Biplot.
+            </div>
+            <div class="coord-grid">
+              <div>
+                <label class="field-label" style="color:#dc2626;">X</label>
+                <input id="nx" type="number" step="0.1" value="3.0" class="input-box" />
+              </div>
+              <div>
+                <label class="field-label" style="color:#15803d;">Y</label>
+                <input id="ny" type="number" step="0.1" value="2.0" class="input-box" />
+              </div>
+              <div>
+                <label class="field-label" style="color:#1d4ed8;">Z</label>
+                <input id="nz" type="number" step="0.1" value="1.5" class="input-box" />
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:7px;">
+              <button id="btn-transform-new" class="btn btn-violet" style="flex:1;">→ Biến đổi điểm mới</button>
+              <button id="btn-clear-new" class="btn">Bỏ</button>
+            </div>
+            <div id="new-result" class="formula-box"></div>
+          </div>
+
+          <div>
+            <div class="section-label">Thêm 1 điểm vào dữ liệu huấn luyện (tính lại PCA)</div>
+            <div class="coord-grid">
+              <div>
+                <label class="field-label" style="color:#dc2626;">X</label>
+                <input id="in-x" type="number" step="0.1" value="4.2" class="input-box" />
+              </div>
+              <div>
+                <label class="field-label" style="color:#15803d;">Y</label>
+                <input id="in-y" type="number" step="0.1" value="3.0" class="input-box" />
+              </div>
+              <div>
+                <label class="field-label" style="color:#1d4ed8;">Z</label>
+                <input id="in-z" type="number" step="0.1" value="-2.4" class="input-box" />
+              </div>
+            </div>
+            <button id="btn-add-point" class="btn btn-solid-sky" style="width:100%;margin-top:7px;">
+              + Thêm điểm
+            </button>
+          </div>
+
+          <div class="control-group">
+            <div class="section-label">
+              <span>Nhập hàng loạt / CSV</span>
+              <label for="file-csv" style="color:var(--accent);cursor:pointer;text-decoration:underline;text-transform:none;">Tải tệp .CSV</label>
+              <input id="file-csv" type="file" accept=".csv,.txt" class="hidden" />
+            </div>
+            <textarea id="in-bulk" class="textarea-box" placeholder="Mỗi dòng 1 điểm (x, y, z):&#10;1.2, -0.5, 3.0&#10;-2.1, 1.4, 0.8"></textarea>
+            <div class="radio-row">
+              <label><input type="radio" name="bulk-mode" value="append" checked /> Thêm vào</label>
+              <label><input type="radio" name="bulk-mode" value="replace" /> Thay thế toàn bộ</label>
+            </div>
+            <button id="btn-apply-bulk" class="btn btn-accent" style="width:100%;">
+              Áp dụng danh sách tọa độ
+            </button>
+          </div>
+
+          <div class="control-group">
+            <div class="section-label">
+              <span>Danh sách điểm (<span id="manual-count" class="mono" style="color:var(--pc1);">0</span>)</span>
+              <button id="btn-clear-all" class="btn btn-danger-ghost">Xóa tất cả</button>
+            </div>
+            <div id="points-list" class="points-scroll"></div>
+            <div style="font-size:11px;font-weight:600;color:var(--text-muted);">
+              Mẹo: Rê chuột hoặc bấm vào điểm trong danh sách / 3D / Biplot 2D để kiểm tra chi tiết.
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- KHUNG HIỂN THỊ 3D CHÍNH -->
+      <section id="viewport-container">
+        <div class="viewport-hud-top">
+          <div class="hud-group">
+            <div class="hud-pill">
+              <span class="hud-dot"></span>
+              <span id="engine-badge">Đang khởi tạo 3D...</span>
+            </div>
+            <div id="hud-zscore" class="hud-pill active-pill hidden">Z-score: BẬT (Tương quan)</div>
+            <div id="hud-lab" class="hud-pill active-pill hidden">Chế độ: Tự xoay trục PC1</div>
+          </div>
+          <div class="hud-pill hide-sm">
+            Kéo: Xoay • Cuộn: Thu phóng • Bấm điểm: Kiểm tra • Shift+Kéo: Dịch chuyển
+          </div>
+        </div>
+
+        <div class="viewport-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--pc1);"></span>PC1</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--pc2);"></span>PC2</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--pc3);"></span>PC3</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#eab308;"></span>Trọng tâm μ</span>
+          <span id="legend-custom" class="legend-item hidden"><span class="legend-swatch" style="background:var(--violet);"></span>Trục của bạn</span>
+          <span id="legend-anom" class="legend-item hidden"><span class="legend-swatch" style="background:#dc2626;box-shadow:0 0 6px #dc2626;"></span>Bất thường</span>
+        </div>
+
+        <div id="labels-layer"></div>
+      </section>
+
+      <!-- BẢNG PHÂN TÍCH BÊN PHẢI (2 TABS: BIỂU ĐỒ & SCREE / MA TRẬN & ĐIỂM) -->
+      <aside id="right-panel" class="side-panel right">
+        <div class="panel-header">
+          <div class="tabs">
+            <button id="tab-btn-charts" class="tab-btn active">Biểu đồ & Scree</button>
+            <button id="tab-btn-math" class="tab-btn">Ma trận & Điểm</button>
+          </div>
+          <button id="btn-close-right" class="btn btn-icon" style="padding:4px 7px;" title="Thu gọn">✕</button>
+        </div>
+
+        <!-- RIGHT TAB 1: BIỂU ĐỒ SCREE & 2D BIPLOT -->
+        <div id="tab-charts" class="panel-body">
+          <div class="card" style="border-color: var(--pc1);">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
+              <span id="info-step-badge" class="mono" style="font-size:10.5px;font-weight:800;color:var(--pc1);text-transform:uppercase;">Bước 1 / 5</span>
+              <span id="info-step-tag" style="font-size:10.5px;font-weight:700;color:var(--text-sub);">3D Gốc</span>
+            </div>
+            <div id="info-step-title" style="font-weight:800;font-size:13px;color:var(--text-main);">Dữ liệu gốc</div>
+            <p id="info-step-desc" style="margin:3px 0 0;font-size:11.5px;font-weight:500;color:var(--text-body);"></p>
+            <div id="info-step-formula" class="formula-box"></div>
+          </div>
+
+          <div id="math-warning" class="warning-banner">
+            Cần ít nhất <strong>2 điểm dữ liệu</strong> để tính ma trận hiệp phương sai và các thành phần chính PCA.
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-label">Giữ lại</div>
+              <div id="metric-retained" class="metric-val" style="color:var(--pc1);">100.0%</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">MSE</div>
+              <div id="metric-mse" class="metric-val" style="color:var(--danger);">0.000</div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-label">Số điểm (N)</div>
+              <div id="metric-n" class="metric-val">0</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-label">
+              <span>Scree Plot & Phương sai tích lũy</span>
+              <span class="mono" style="color:var(--accent);font-size:10.5px;">Σλ = <span id="sum-lambda">0.00</span></span>
+            </div>
+            <canvas id="scree-canvas" class="chart-canvas" height="155"></canvas>
+            <div class="slider-row" style="margin-top:6px;">
+              <div class="slider-header">
+                <span>Ngưỡng phương sai tích lũy để chọn k</span>
+                <span id="lbl-cum-thresh" class="mono" style="color:var(--accent);font-weight:800;">95%</span>
+              </div>
+              <input id="slider-cum-thresh" type="range" min="70" max="99" step="1" value="95" />
+            </div>
+            <div id="k-suggest" class="note-box" style="margin-top:5px;">—</div>
+          </div>
+
+          <div class="card">
+            <div class="section-label">
+              <span>Biểu đồ 2D Score & Biplot (PC1 vs PC2)</span>
+              <span style="font-size:10.5px;color:var(--text-muted);text-transform:none;">Rê để xem điểm</span>
+            </div>
+            <canvas id="biplot-canvas" class="chart-canvas" height="215" style="cursor:crosshair;"></canvas>
+            <div style="font-size:11px;font-weight:600;color:var(--text-body);margin-top:5px;">
+              Mũi tên <span style="color:#dc2626;font-weight:800;">X</span>, <span style="color:#15803d;font-weight:800;">Y</span>, <span style="color:#1d4ed8;font-weight:800;">Z</span> là hệ số tải (loading = vⱼ·√λⱼ): độ dài và hướng cho biết biến gốc đóng góp bao nhiêu vào PC1, PC2. Ngôi sao tím là điểm mới (nếu có).
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT TAB 2: MA TRẬN, KIỂM CHỨNG ĐỊNH LÝ & TRÌNH KIỂM TRA ĐIỂM -->
+        <div id="tab-math" class="panel-body hidden">
+          <div class="card" style="border-color:var(--accent);">
+            <div class="section-label" style="color:var(--accent);">
+              <span>Trình kiểm tra điểm (Inspector)</span>
+              <span id="insp-id" class="mono" style="color:var(--text-main);">Chưa chọn</span>
+            </div>
+            <div id="insp-empty" style="font-size:11.5px;font-weight:600;color:var(--text-sub);">
+              Bấm vào bất kỳ điểm nào trên khung 3D, biểu đồ Biplot 2D hoặc danh sách điểm để xem tọa độ chi tiết.
+            </div>
+            <div id="insp-content" class="hidden" style="display:flex;flex-direction:column;gap:5px;font-family:var(--font-mono);font-size:11.5px;">
+              <div class="identity-row" style="margin-top:0;">
+                <span style="color:var(--text-sub);">Gốc (X,Y,Z):</span>
+                <span id="insp-raw" style="color:var(--text-main);">—</span>
+              </div>
+              <div class="identity-row" style="margin-top:0;">
+                <span style="color:var(--pc1);">PCA (1,2,3):</span>
+                <span id="insp-pca" style="color:var(--pc1);font-weight:800;">—</span>
+              </div>
+              <div class="identity-row" style="margin-top:0;">
+                <span style="color:var(--danger);">Sai số eᵢ (2D/1D):</span>
+                <span id="insp-err" style="color:var(--danger);font-weight:800;">—</span>
+              </div>
+              <div class="identity-row" style="margin-top:0;">
+                <span id="insp-recon-lbl" style="color:var(--violet);">Tái tạo x̂ (k=2):</span>
+                <span id="insp-recon" style="color:var(--violet);font-weight:800;">—</span>
+              </div>
+              <div class="identity-row" style="margin-top:0;">
+                <span style="color:var(--text-sub);">Nhóm / Trạng thái:</span>
+                <span id="insp-status" style="color:var(--pc2);font-weight:800;">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="border-color:var(--pc1);">
+            <div class="section-label" style="color:var(--pc1);">Kiểm chứng định lý tái tạo (1/N)</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-body);margin-bottom:4px;">
+              Sai số tái tạo trung bình MSE bằng đúng tổng các trị riêng bị loại bỏ:
+            </div>
+            <div class="identity-row">
+              <span style="color:var(--text-sub);">Chiếu 2D: MSE*</span>
+              <span id="ver-2d" class="mono" style="color:var(--pc1);font-weight:800;">0.000 = λ₃ (0.000)</span>
+            </div>
+            <div class="identity-row">
+              <span style="color:var(--text-sub);">Chiếu 1D: MSE*</span>
+              <span id="ver-1d" class="mono" style="color:var(--pc2);font-weight:800;">0.000 = λ₂+λ₃ (0.000)</span>
+            </div>
+          </div>
+
+          <div class="card" style="border-color:var(--violet);">
+            <div class="section-label" style="color:var(--violet);">Công thức PCA (tóm tắt)</div>
+            <div class="formula-box" style="margin-top:0;">1. Trung bình:  μ = (1/N) Σᵢ xᵢ
+   Z-score (tuỳ chọn):  x′ = (x − μ) / σ
+2. Hiệp phương sai:  Σ = (1/N) X_cᵀ X_c
+   (sklearn dùng 1/(N−1); tỷ lệ % không đổi)
+3. Bài toán:  max vᵀΣv  với  ‖v‖ = 1
+   Lagrange ⇒  Σv = λv ,  λ₁ ≥ λ₂ ≥ λ₃
+4. Tỷ lệ giải thích:  λⱼ / (λ₁+λ₂+λ₃)
+5. Xoay sang hệ PC:  Z = X_c V ,  VᵀV = I
+6. Giảm chiều:  Z_k = X_c V_k
+7. Tái tạo:  X̂ = μ + σ ⊙ (Z_k V_kᵀ)
+8. Sai số:  MSE = Σ_{j>k} λⱼ
+Lưu ý: dấu của vⱼ là tuỳ ý (v và −v đều đúng),
+nên kết quả có thể ngược dấu so với sklearn.</div>
+          </div>
+
+          <div class="card">
+            <div id="cov-title" class="section-label">Ma trận hiệp phương sai (Σ 3×3)</div>
+            <div id="cov-grid" class="cov-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-label">Tham số phân bố & Vector riêng</div>
+            <div class="eigen-row" style="border-color:var(--gold);">
+              <span style="color:var(--gold);font-weight:800;">μ =</span>
+              <span id="vec-mean">[ 0.00, 0.00, 0.00 ]</span>
+            </div>
+            <div class="eigen-row">
+              <span style="color:var(--text-sub);font-weight:800;">σ =</span>
+              <span id="vec-std">[ 1.00, 1.00, 1.00 ]</span>
+            </div>
+            <div class="eigen-row" style="border-color:var(--pc1);">
+              <span style="color:var(--pc1);font-weight:800;">v₁ =</span>
+              <span id="vec-1">[ 1.00, 0.00, 0.00 ]</span>
+            </div>
+            <div class="eigen-row" style="border-color:var(--pc2);">
+              <span style="color:var(--pc2);font-weight:800;">v₂ =</span>
+              <span id="vec-2">[ 0.00, 1.00, 0.00 ]</span>
+            </div>
+            <div class="eigen-row" style="border-color:var(--pc3);">
+              <span style="color:var(--pc3);font-weight:800;">v₃ =</span>
+              <span id="vec-3">[ 0.00, 0.00, 1.00 ]</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- THANH MÔ PHỎNG 7 BƯỚC DƯỚI ĐÁY -->
+    <footer class="bottom-dock">
+      <div class="dock-row">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="btn-prev" class="btn">← Trước</button>
+          <button id="btn-autoplay" class="btn btn-primary">▶ Tự động</button>
+          <button id="btn-next" class="btn">Sau →</button>
+        </div>
+
+        <div class="step-pills" id="step-pills">
+          <button class="step-pill active" data-step="1" title="1. Dữ liệu gốc"><span class="sp-long">1. Dữ liệu gốc</span><span class="sp-short">1. Gốc</span></button>
+          <button class="step-pill" data-step="2" title="2. Dịch tâm / Z-score"><span class="sp-long">2. Dịch tâm / Z-score</span><span class="sp-short">2. Dịch tâm</span></button>
+          <button class="step-pill" data-step="3" title="3. Trục PC1–PC3"><span class="sp-long">3. Trục PC1–PC3</span><span class="sp-short">3. Trục PC</span></button>
+          <button class="step-pill" data-step="4" title="4. Xoay sang hệ PC"><span class="sp-long">4. Xoay sang hệ PC</span><span class="sp-short">4. Xoay</span></button>
+          <button class="step-pill" data-step="5" title="5. Chiếu 2D (PC1–PC2)"><span class="sp-long">5. Chiếu 2D (PC1–PC2)</span><span class="sp-short">5. Chiếu 2D</span></button>
+          <button class="step-pill" data-step="6" title="6. Chiếu 1D (PC1)"><span class="sp-long">6. Chiếu 1D (PC1)</span><span class="sp-short">6. Chiếu 1D</span></button>
+          <button class="step-pill" data-step="7" title="7. Tái tạo x̂"><span class="sp-long">7. Tái tạo x̂</span><span class="sp-short">7. Tái tạo</span></button>
+        </div>
+
+        <div id="proj-slider-wrap" class="proj-slider-wrap">
+          <span id="lbl-proj-title" style="font-size:11.5px;font-weight:700;color:var(--text-main);white-space:nowrap;">Mức độ chiếu:</span>
+          <input id="slider-proj" type="range" min="0" max="100" step="1" value="100" />
+          <span id="lbl-proj" class="mono" style="font-size:12px;font-weight:800;color:var(--pc1);min-width:38px;text-align:right;">100%</span>
+          <span id="recon-k-wrap" class="radio-row hidden" style="margin:0 0 0 8px;white-space:nowrap;">
+            <span>k:</span>
+            <label><input type="radio" name="recon-k" value="2" checked /> 2</label>
+            <label><input type="radio" name="recon-k" value="1" /> 1</label>
+          </span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL XUẤT DỮ LIỆU PCA -->
+  <div id="export-modal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;font-size:15px;font-weight:800;color:var(--text-main);">Xuất dữ liệu sau khi giảm chiều (PCA)</h3>
+          <div style="font-size:12px;font-weight:600;color:var(--text-sub);margin-top:2px;">
+            Xem trước tọa độ trong không gian thành phần chính và tải xuống CSV hoặc JSON
+          </div>
+        </div>
+        <button id="btn-close-export" class="btn btn-icon">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="export-grid">
+          <div class="card">
+            <div class="section-label">Số chiều đầu ra</div>
+            <div style="display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;color:var(--text-main);">
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="radio" name="exp-dim" value="2" checked style="accent-color:var(--pc1);" />
+                <span><strong>2D</strong> — Giữ lại PC1, PC2</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="radio" name="exp-dim" value="1" style="accent-color:var(--pc1);" />
+                <span><strong>1D</strong> — Giữ lại PC1</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="radio" name="exp-dim" value="3" style="accent-color:var(--pc1);" />
+                <span><strong>3D</strong> — Đầy đủ PC1, PC2, PC3</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-label">Tùy chọn dữ liệu kèm theo</div>
+            <div style="display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:600;color:var(--text-main);">
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="checkbox" id="exp-orig" checked style="accent-color:var(--accent);" />
+                <span>Kèm tọa độ gốc (X, Y, Z)</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="checkbox" id="exp-err" checked style="accent-color:var(--accent);" />
+                <span>Kèm sai số tái tạo từng điểm</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="checkbox" id="exp-recon" style="accent-color:var(--accent);" />
+                <span>Kèm tọa độ tái tạo X̂ (đơn vị gốc, inverse_transform)</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+                <input type="checkbox" id="exp-meta" checked style="accent-color:var(--accent);" />
+                <span>Kèm thông số mô hình PCA (trung bình, trị riêng, vector riêng)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid" style="grid-template-columns:repeat(4,1fr);">
+          <div class="metric-card">
+            <div class="metric-label">Số điểm</div>
+            <div id="exp-n" class="metric-val">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Số chiều mới</div>
+            <div id="exp-dim-lbl" class="metric-val" style="color:var(--accent);">2D</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Phương sai giữ lại</div>
+            <div id="exp-var" class="metric-val" style="color:var(--pc1);">0.0%</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Sai số MSE</div>
+            <div id="exp-mse" class="metric-val" style="color:var(--danger);">0.000</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Xem trước 10 dòng đầu tiên</div>
+          <div class="preview-table-wrap">
+            <table class="preview-table">
+              <thead id="exp-head"></thead>
+              <tbody id="exp-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-copy-csv" class="btn">Sao chép CSV</button>
+        <button id="btn-dl-json" class="btn btn-accent">Tải xuống .JSON</button>
+        <button id="btn-dl-csv" class="btn btn-solid-emerald">Tải xuống .CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toast-container"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =======================================================================
+      // 1. TIỆN ÍCH VECTOR 3D & TOÁN HỌC CƠ BẢN
+      // =======================================================================
+      const V3 = {
+        create: (x = 0, y = 0, z = 0) => ({ x, y, z }),
+        clone: (a) => ({ x: a.x, y: a.y, z: a.z }),
+        add: (a, b) => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }),
+        sub: (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }),
+        scale: (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s }),
+        dot: (a, b) => a.x * b.x + a.y * b.y + a.z * b.z,
+        cross: (a, b) => ({
+          x: a.y * b.z - a.z * b.y,
+          y: a.z * b.x - a.x * b.z,
+          z: a.x * b.y - a.y * b.x
+        }),
+        lenSq: (a) => a.x * a.x + a.y * a.y + a.z * a.z,
+        len: (a) => Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z),
+        norm: (a) => {
+          const l = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+          return l > 1e-12 ? { x: a.x / l, y: a.y / l, z: a.z / l } : { x: 1, y: 0, z: 0 };
+        },
+        lerp: (a, b, t) => ({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          z: a.z + (b.z - a.z) * t
+        }),
+        dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z),
+        rotateEuler: (p, rx, ry, rz) => {
+          const y1 = p.y * Math.cos(rx) - p.z * Math.sin(rx);
+          const z1 = p.y * Math.sin(rx) + p.z * Math.cos(rx);
+          const x1 = p.x;
+          const x2 = x1 * Math.cos(ry) + z1 * Math.sin(ry);
+          const z2 = -x1 * Math.sin(ry) + z1 * Math.cos(ry);
+          const y2 = y1;
+          return {
+            x: x2 * Math.cos(rz) - y2 * Math.sin(rz),
+            y: x2 * Math.sin(rz) + y2 * Math.cos(rz),
+            z: z2
+          };
+        }
+      };
+
+      function randn() {
+        let u = 0, v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      // Bộ dữ liệu thực tế Iris 3D (60 mẫu đại diện: Sepal Length, Petal Length, Petal Width)
+      const IRIS_SAMPLES = [
+        [5.1,1.4,0.2,0],[4.9,1.4,0.2,0],[4.7,1.3,0.2,0],[4.6,1.5,0.2,0],[5.0,1.4,0.2,0],
+        [5.4,1.7,0.4,0],[4.6,1.4,0.3,0],[5.0,1.5,0.2,0],[4.4,1.4,0.2,0],[4.9,1.5,0.1,0],
+        [5.4,1.5,0.2,0],[4.8,1.6,0.2,0],[4.8,1.4,0.1,0],[4.3,1.1,0.1,0],[5.8,1.2,0.2,0],
+        [5.7,1.5,0.4,0],[5.4,1.3,0.4,0],[5.1,1.4,0.3,0],[5.7,1.7,0.3,0],[5.1,1.5,0.3,0],
+        [7.0,4.7,1.4,1],[6.4,4.5,1.5,1],[6.9,4.9,1.5,1],[5.5,4.0,1.3,1],[6.5,4.6,1.5,1],
+        [5.7,4.5,1.3,1],[6.3,4.7,1.6,1],[4.9,3.3,1.0,1],[6.6,4.6,1.3,1],[5.2,3.9,1.4,1],
+        [5.0,3.5,1.0,1],[5.9,4.2,1.5,1],[6.0,4.0,1.0,1],[6.1,4.7,1.4,1],[5.6,3.6,1.3,1],
+        [6.7,4.4,1.4,1],[5.6,4.5,1.5,1],[5.8,4.1,1.0,1],[6.2,4.5,1.5,1],[5.6,3.9,1.1,1],
+        [6.3,6.0,2.5,2],[5.8,5.1,1.9,2],[7.1,5.9,2.1,2],[6.3,5.6,1.8,2],[6.5,5.8,2.2,2],
+        [7.6,6.6,2.1,2],[4.9,4.5,1.7,2],[7.3,6.3,1.8,2],[6.7,5.8,1.8,2],[7.2,6.1,2.5,2],
+        [6.5,5.1,2.0,2],[6.4,5.3,1.9,2],[6.8,5.5,2.1,2],[5.7,5.0,2.0,2],[5.8,5.1,2.4,2],
+        [6.4,5.3,2.3,2],[6.5,5.5,1.8,2],[7.7,6.7,2.2,2],[7.7,6.9,2.3,2],[6.0,5.0,1.5,2]
+      ];
+
+      const CLUSTER_NAMES = {
+        iris: ['Iris Setosa', 'Iris Versicolor', 'Iris Virginica'],
+        default: ['Cụm 1', 'Cụm 2', 'Cụm 3']
+      };
+
+      // =======================================================================
+      // 2. GIẢI TRỊ RIÊNG / VECTOR RIÊNG MA TRẬN ĐỐI XỨNG 3x3 (JACOBI)
+      // =======================================================================
+      function jacobiEigen3x3(symMat, prevVectors) {
+        const A = [
+          [symMat[0][0], symMat[0][1], symMat[0][2]],
+          [symMat[1][0], symMat[1][1], symMat[1][2]],
+          [symMat[2][0], symMat[2][1], symMat[2][2]]
+        ];
+        const V = [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ];
+
+        for (let iter = 0; iter < 60; iter++) {
+          let p = 0, q = 1;
+          let maxVal = Math.abs(A[0][1]);
+          if (Math.abs(A[0][2]) > maxVal) { maxVal = Math.abs(A[0][2]); p = 0; q = 2; }
+          if (Math.abs(A[1][2]) > maxVal) { maxVal = Math.abs(A[1][2]); p = 1; q = 2; }
+          if (maxVal < 1e-12) break;
+
+          const app = A[p][p];
+          const aqq = A[q][q];
+          const apq = A[p][q];
+          const tau = (aqq - app) / (2 * apq);
+          const t = tau >= 0
+            ? 1 / (tau + Math.sqrt(1 + tau * tau))
+            : -1 / (-tau + Math.sqrt(1 + tau * tau));
+          const c = 1 / Math.sqrt(1 + t * t);
+          const s = t * c;
+
+          A[p][p] = app - t * apq;
+          A[q][q] = aqq + t * apq;
+          A[p][q] = 0;
+          A[q][p] = 0;
+
+          const r = 3 - p - q;
+          const arp = A[r][p];
+          const arq = A[r][q];
+          A[r][p] = A[p][r] = c * arp - s * arq;
+          A[r][q] = A[q][r] = s * arp + c * arq;
+
+          for (let i = 0; i < 3; i++) {
+            const vip = V[i][p];
+            const viq = V[i][q];
+            V[i][p] = c * vip - s * viq;
+            V[i][q] = s * vip + c * viq;
+          }
+        }
+
+        const pairs = [0, 1, 2].map((col) => ({
+          val: Math.max(0, A[col][col]),
+          vec: V3.norm({ x: V[0][col], y: V[1][col], z: V[2][col] })
+        }));
+        pairs.sort((a, b) => b.val - a.val);
+
+        let v1 = pairs[0].vec;
+        let v2 = pairs[1].vec;
+
+        function stabilizeSign(vec, refVec) {
+          if (refVec) {
+            const d = V3.dot(vec, refVec);
+            if (Math.abs(d) > 0.15) return d < 0 ? V3.scale(vec, -1) : vec;
+          }
+          const ax = Math.abs(vec.x), ay = Math.abs(vec.y), az = Math.abs(vec.z);
+          if (ax >= ay && ax >= az) return vec.x < 0 ? V3.scale(vec, -1) : vec;
+          if (ay >= ax && ay >= az) return vec.y < 0 ? V3.scale(vec, -1) : vec;
+          return vec.z < 0 ? V3.scale(vec, -1) : vec;
+        }
+
+        v1 = stabilizeSign(v1, prevVectors ? prevVectors[0] : null);
+        v2 = V3.norm(V3.sub(v2, V3.scale(v1, V3.dot(v2, v1))));
+        v2 = stabilizeSign(v2, prevVectors ? prevVectors[1] : null);
+        const v3 = V3.norm(V3.cross(v1, v2));
+
+        return {
+          eigenvalues: [pairs[0].val, pairs[1].val, pairs[2].val],
+          eigenvectors: [v1, v2, v3]
+        };
+      }
+
+      // =======================================================================
+      // 3. TRẠNG THÁI TOÀN CỤC & BẢNG MÀU THEME
+      // =======================================================================
+      const STEP_META = {
+        1: {
+          tag: '3D Gốc',
+          title: 'Dữ liệu gốc trong không gian 3D',
+          desc: 'Đám mây điểm ban đầu trong không gian 3D. Hạt vàng sáng biểu thị trọng tâm (vector trung bình μ).',
+          formula: 'X ∈ ℝ^(N×3) ,  μ = (1/N) Σᵢ xᵢ'
+        },
+        2: {
+          tag: 'Chuẩn hóa',
+          title: 'Dịch về tâm O(0,0,0) / Chuẩn hóa Z-score',
+          desc: 'Trừ đi vector trung bình μ (và chia cho độ lệch chuẩn σ nếu bật Z-score) để đưa trọng tâm về gốc tọa độ.',
+          formula: 'X_c = X − 1μᵀ    (Z-score: x′ = (x − μ) / σ)'
+        },
+        3: {
+          tag: 'Trục chính',
+          title: 'Tìm trục chính PC1, PC2, PC3 & Ellipsoid 2σ',
+          desc: 'Phân rã trị riêng ma trận hiệp phương sai tìm 3 trục trực giao: PC1 (phương sai lớn nhất), PC2 và PC3. Bán trục ellipsoid = 2√λⱼ.',
+          formula: 'Σ = (1/N) X_cᵀX_c ;  Σvⱼ = λⱼvⱼ ,  λ₁ ≥ λ₂ ≥ λ₃'
+        },
+        4: {
+          tag: 'Đổi hệ trục',
+          title: 'Xoay dữ liệu sang hệ tọa độ PC: Z = X_c·V',
+          desc: 'PCA trước hết là một phép xoay. Khoảng cách giữa các điểm giữ nguyên, chỉ hệ trục thay đổi. Xoay 100% thì PC1 trùng trục X, PC2 trùng Y, PC3 trùng Z, và tọa độ mỗi điểm chính là điểm số z = (z₁, z₂, z₃). Bước này chưa mất thông tin: MSE = 0.',
+          formula: 'zᵢ = Vᵀxᵢ   (VᵀV = I  ⇒  ‖zᵢ‖ = ‖xᵢ‖)'
+        },
+        5: {
+          tag: 'Giảm 3D → 2D',
+          title: 'Chiếu vuông góc xuống mặt phẳng PC1–PC2',
+          desc: 'Loại bỏ chiều PC3 ít thông tin nhất. Các đoạn màu đỏ biểu diễn sai số tái tạo của từng điểm.',
+          formula: 'x̂ᵢ = V₂V₂ᵀxᵢ ;  MSE = (1/N) Σ‖xᵢ − x̂ᵢ‖² = λ₃'
+        },
+        6: {
+          tag: 'Giảm 3D → 1D',
+          title: 'Chiếu vuông góc xuống đường thẳng PC1',
+          desc: 'Nén toàn bộ dữ liệu xuống trục chính duy nhất PC1. Sai số tăng lên do bỏ cả phương PC2 và PC3.',
+          formula: 'x̂ᵢ = v₁v₁ᵀxᵢ ;  MSE = λ₂ + λ₃'
+        },
+        7: {
+          tag: 'Tái tạo',
+          title: 'Tái tạo về không gian gốc: x̂ = μ + V_k·z_k',
+          desc: 'Đưa dữ liệu đã nén về lại đơn vị và vị trí ban đầu (inverse_transform): nhân lại σ nếu bật Z-score, rồi cộng μ. Đoạn đỏ nối điểm gốc với điểm tái tạo. Chọn k = 2 hoặc k = 1 ở thanh dưới.',
+          formula: 'x̂ᵢ = μ + σ ⊙ (V_k z_k)    (không Z-score: σ = 1)'
+        }
+      };
+
+      const state = {
+        theme: 'light',
+        preset: 'ellipsoid',
+        pointCount: 75,
+        noise: 0.30,
+        zScore: false,
+        step: 1,
+        projAmount: 1.0,
+        rotAnim: 0,
+        reconK: 2,
+        cumThreshold: 95,
+        newPoint: null,
+        pcRot: { axis: { x: 1, y: 0, z: 0 }, ang: 0 },
+        autoPlay: false,
+        autoPlayTimer: null,
+        autoRotate: false,
+
+        showAxes: true,
+        showPlane: true,
+        showEllipsoid: true,
+        showResiduals: true,
+        showGhost: true,
+        showClusterColors: true,
+
+        customAxisMode: false,
+        customAzim: 45,
+        customElev: 20,
+        customSnapAnim: null,
+
+        anomalyMode: false,
+        anomalyK: 2,
+        anomalyThreshold: 2.5, // bội số của RMS sai số tái tạo (không phụ thuộc thang đo)
+        anomalyFlags: [],
+        pointErrors2D: [],
+        pointErrors1D: [],
+
+        rawPoints: [],
+        clusterIds: [],
+        centeredPoints: [],
+        proj2DPoints: [],
+        proj1DPoints: [],
+        pcaScores: [],
+        pointColors: [],
+
+        mean: V3.create(0, 0, 0),
+        std: V3.create(1, 1, 1),
+        covMatrix: [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        eigenvalues: [0, 0, 0],
+        eigenvectors: [V3.create(1, 0, 0), V3.create(0, 1, 0), V3.create(0, 0, 1)],
+        hasValidPCA: false,
+
+        currentPositions: [],
+        animCentroid: V3.create(0, 0, 0),
+        pcScaleAnim: 0,
+
+        hoveredIdx: -1,
+        selectedIdx: -1,
+        highlightIdx: -1,
+        highlightTimer: 0,
+
+        cam: {
+          fov: 45,
+          radius: 15.2,
+          theta: 0.72,
+          phi: 1.12,
+          target: V3.create(0, 0, 0),
+          pos: V3.create(9, 7, 10),
+          transition: null
+        }
+      };
+
+      function getThemePalette() {
+        const isLight = state.theme === 'light';
+        return {
+          isLight,
+          clearHex: isLight ? 0xf8fafc : 0x0b1120,
+          clearCss: isLight ? '#f8fafc' : '#0b1120',
+          fogHex: isLight ? 0xf8fafc : 0x0b1120,
+          gridMain: isLight ? 0x94a3b8 : 0x334155,
+          gridSub: isLight ? 0xcbd5e1 : 0x1e293b,
+          pcHex: isLight ? [0x047857, 0xb45309, 0xbe123c] : [0x10b981, 0xf59e0b, 0xf43f5e],
+          pcCss: isLight ? ['#047857', '#b45309', '#be123c'] : ['#10b981', '#f59e0b', '#f43f5e'],
+          planeHex: isLight ? 0x1d4ed8 : 0x10b981,
+          planeBorderHex: isLight ? 0x1d4ed8 : 0x38bdf8,
+          customHex: isLight ? 0x6d28d9 : 0xa78bfa,
+          customCss: isLight ? '#6d28d9' : '#a78bfa',
+          residualHex: isLight ? 0xbe123c : 0xf43f5e,
+          highlightHex: isLight ? 0x1d4ed8 : 0x38bdf8,
+          chartBg: isLight ? '#ffffff' : '#0f172a',
+          chartGrid: isLight ? '#cbd5e1' : 'rgba(148,163,184,0.2)',
+          chartAxis: isLight ? '#94a3b8' : 'rgba(148,163,184,0.3)',
+          chartText: isLight ? '#020617' : '#f8fafc',
+          chartMuted: isLight ? '#1e293b' : '#cbd5e1',
+          cumLine: isLight ? '#1d4ed8' : '#38bdf8'
+        };
+      }
+
+      function getCustomAxisDir() {
+        const az = (state.customAzim * Math.PI) / 180;
+        const el = (state.customElev * Math.PI) / 180;
+        return V3.norm({
+          x: Math.cos(el) * Math.cos(az),
+          y: Math.sin(el),
+          z: Math.cos(el) * Math.sin(az)
+        });
+      }
+
+      function updateCamPosFromSpherical() {
+        const { target, radius, theta, phi } = state.cam;
+        state.cam.pos = {
+          x: target.x + radius * Math.sin(phi) * Math.sin(theta),
+          y: target.y + radius * Math.cos(phi),
+          z: target.z + radius * Math.sin(phi) * Math.cos(theta)
+        };
+      }
+      updateCamPosFromSpherical();
+
+      function startCameraTransition(endPos, endTarget) {
+        state.cam.transition = {
+          startPos: V3.clone(state.cam.pos),
+          endPos: V3.clone(endPos),
+          startTarget: V3.clone(state.cam.target),
+          endTarget: V3.clone(endTarget),
+          t: 0
+        };
+      }
+
+      function computeCameraBasis(width, height) {
+        const eye = state.cam.pos;
+        const target = state.cam.target;
+        const forward = V3.norm(V3.sub(target, eye));
+        let worldUp = { x: 0, y: 1, z: 0 };
+        if (Math.abs(V3.dot(forward, worldUp)) > 0.995) {
+          worldUp = { x: 0, y: 0, z: 1 };
+        }
+        const right = V3.norm(V3.cross(forward, worldUp));
+        const up = V3.cross(right, forward);
+        const focal = (height * 0.5) / Math.tan((state.cam.fov * Math.PI) / 360);
+        return { eye, forward, right, up, focal, width, height };
+      }
+
+      function projectPoint3D(p, basis) {
+        const rel = V3.sub(p, basis.eye);
+        const vz = V3.dot(rel, basis.forward);
+        if (vz <= 0.15) return { x: 0, y: 0, z: vz, scale: 0, visible: false };
+        const vx = V3.dot(rel, basis.right);
+        const vy = V3.dot(rel, basis.up);
+        const scale = basis.focal / vz;
+        return {
+          x: basis.width * 0.5 + vx * scale,
+          y: basis.height * 0.5 - vy * scale,
+          z: vz,
+          scale,
+          visible: true
+        };
+      }
+
+      // =======================================================================
+      // 4. TÍNH PCA (ĐỒNG BỘ 1/N CHO HIỆP PHƯƠNG SAI & MSE), BẤT THƯỜNG & DỮ LIỆU
+      // =======================================================================
+      // RMS sai số tái tạo với k chiều = √MSE = √(Σ_{j>k} λⱼ)
+      function anomalyRMS() {
+        const [, l2, l3] = state.eigenvalues;
+        return Math.sqrt(Math.max(0, state.anomalyK === 2 ? l3 : l2 + l3));
+      }
+
+      function anomalyAbsThreshold() {
+        return state.anomalyThreshold * Math.max(anomalyRMS(), 1e-9);
+      }
+
+      function computeAnomalyFlags() {
+        const N = state.rawPoints.length;
+        state.anomalyFlags = new Array(N).fill(false);
+        if (!state.anomalyMode || !state.hasValidPCA) return;
+        const errs = state.anomalyK === 2 ? state.pointErrors2D : state.pointErrors1D;
+        const absThr = anomalyAbsThreshold();
+        for (let i = 0; i < N; i++) {
+          state.anomalyFlags[i] = errs[i] > absThr;
+        }
+      }
+
+      function computePointColors() {
+        const N = state.rawPoints.length;
+        state.pointColors = new Array(N);
+        if (N === 0) return;
+
+        const v1 = state.eigenvectors[0];
+        let minS = Infinity, maxS = -Infinity;
+        const scores = state.centeredPoints.map((p) => {
+          const s = V3.dot(p, v1);
+          if (s < minS) minS = s;
+          if (s > maxS) maxS = s;
+          return s;
+        });
+        const span = Math.max(1e-5, maxS - minS);
+
+        const hexLerp = (c1, c2, t) => [
+          Math.round(c1[0] + (c2[0] - c1[0]) * t),
+          Math.round(c1[1] + (c2[1] - c1[1]) * t),
+          Math.round(c1[2] + (c2[2] - c1[2]) * t)
+        ];
+
+        const cLow = state.theme === 'light' ? [29, 78, 216] : [129, 140, 248];
+        const cMid = state.theme === 'light' ? [109, 40, 217] : [56, 189, 248];
+        const cHigh = state.theme === 'light' ? [4, 120, 87] : [16, 185, 129];
+        const clusterCols = state.theme === 'light'
+          ? [[4, 120, 87], [180, 83, 9], [109, 40, 217]]
+          : [[16, 185, 129], [245, 158, 11], [168, 85, 247]];
+        const hasMultiClusters = state.preset === 'clusters' || state.preset === 'iris';
+
+        for (let i = 0; i < N; i++) {
+          let rgb;
+          if (state.anomalyMode && state.anomalyFlags[i]) {
+            rgb = [220, 38, 38];
+          } else if (state.showClusterColors && hasMultiClusters) {
+            rgb = clusterCols[state.clusterIds[i] % 3];
+          } else {
+            const t = (scores[i] - minS) / span;
+            rgb = t < 0.5 ? hexLerp(cLow, cMid, t * 2) : hexLerp(cMid, cHigh, (t - 0.5) * 2);
+          }
+          state.pointColors[i] = {
+            r: rgb[0], g: rgb[1], b: rgb[2],
+            css: `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`,
+            hex: (rgb[0] << 16) | (rgb[1] << 8) | rgb[2]
+          };
+        }
+      }
+
+      function computePCA() {
+        const N = state.rawPoints.length;
+        if (N === 0) {
+          state.mean = V3.create(0, 0, 0);
+          state.std = V3.create(1, 1, 1);
+          state.centeredPoints = [];
+          state.proj2DPoints = [];
+          state.proj1DPoints = [];
+          state.pcaScores = [];
+          state.pointErrors2D = [];
+          state.pointErrors1D = [];
+          state.covMatrix = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+          state.eigenvalues = [0, 0, 0];
+          state.eigenvectors = [V3.create(1, 0, 0), V3.create(0, 1, 0), V3.create(0, 0, 1)];
+          state.hasValidPCA = false;
+          computeAnomalyFlags();
+          computePointColors();
+          return;
+        }
+
+        let mx = 0, my = 0, mz = 0;
+        for (let i = 0; i < N; i++) {
+          mx += state.rawPoints[i].x;
+          my += state.rawPoints[i].y;
+          mz += state.rawPoints[i].z;
+        }
+        state.mean = { x: mx / N, y: my / N, z: mz / N };
+
+        // Độ lệch chuẩn theo 1/N (xử lý an toàn khi sigma = 0)
+        if (N >= 2) {
+          let vx = 0, vy = 0, vz = 0;
+          for (let i = 0; i < N; i++) {
+            const dx = state.rawPoints[i].x - state.mean.x;
+            const dy = state.rawPoints[i].y - state.mean.y;
+            const dz = state.rawPoints[i].z - state.mean.z;
+            vx += dx * dx; vy += dy * dy; vz += dz * dz;
+          }
+          const sx = Math.sqrt(vx / N);
+          const sy = Math.sqrt(vy / N);
+          const sz = Math.sqrt(vz / N);
+          state.std = {
+            x: sx > 1e-8 ? sx : 1,
+            y: sy > 1e-8 ? sy : 1,
+            z: sz > 1e-8 ? sz : 1
+          };
+        } else {
+          state.std = V3.create(1, 1, 1);
+        }
+
+        state.centeredPoints = state.rawPoints.map((p) => {
+          const d = V3.sub(p, state.mean);
+          if (state.zScore && N >= 2) {
+            return { x: d.x / state.std.x, y: d.y / state.std.y, z: d.z / state.std.z };
+          }
+          return d;
+        });
+
+        if (N < 2) {
+          state.covMatrix = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+          state.eigenvalues = [0, 0, 0];
+          state.eigenvectors = [V3.create(1, 0, 0), V3.create(0, 1, 0), V3.create(0, 0, 1)];
+          state.pcaScores = state.centeredPoints.map(() => [0, 0, 0]);
+          state.proj2DPoints = state.centeredPoints.map((p) => V3.clone(p));
+          state.proj1DPoints = state.centeredPoints.map((p) => V3.clone(p));
+          state.pointErrors2D = [0];
+          state.pointErrors1D = [0];
+          state.hasValidPCA = false;
+          computeAnomalyFlags();
+          computePointColors();
+          return;
+        }
+
+        // Ma trận hiệp phương sai 1/N đồng bộ với công thức MSE = (1/N) Σ ||x - x̂||²
+        let cxx = 0, cxy = 0, cxz = 0, cyy = 0, cyz = 0, czz = 0;
+        for (let i = 0; i < N; i++) {
+          const p = state.centeredPoints[i];
+          cxx += p.x * p.x;
+          cxy += p.x * p.y;
+          cxz += p.x * p.z;
+          cyy += p.y * p.y;
+          cyz += p.y * p.z;
+          czz += p.z * p.z;
+        }
+        state.covMatrix = [
+          [cxx / N, cxy / N, cxz / N],
+          [cxy / N, cyy / N, cyz / N],
+          [cxz / N, cyz / N, czz / N]
+        ];
+
+        const prevVecs = state.hasValidPCA ? state.eigenvectors : null;
+        const { eigenvalues, eigenvectors } = jacobiEigen3x3(state.covMatrix, prevVecs);
+        state.eigenvalues = eigenvalues;
+        state.eigenvectors = eigenvectors;
+        state.hasValidPCA = true;
+        state.pcRot = pcRotationAxisAngle(eigenvectors);
+
+        const [v1, v2, v3] = eigenvectors;
+        state.pcaScores = state.centeredPoints.map((p) => [
+          V3.dot(p, v1),
+          V3.dot(p, v2),
+          V3.dot(p, v3)
+        ]);
+
+        state.proj2DPoints = state.pcaScores.map(([s1, s2]) =>
+          V3.add(V3.scale(v1, s1), V3.scale(v2, s2))
+        );
+        state.proj1DPoints = state.pcaScores.map(([s1]) =>
+          V3.scale(v1, s1)
+        );
+
+        state.pointErrors2D = state.centeredPoints.map((p, i) => V3.dist(p, state.proj2DPoints[i]));
+        state.pointErrors1D = state.centeredPoints.map((p, i) => V3.dist(p, state.proj1DPoints[i]));
+
+        computeAnomalyFlags();
+        computePointColors();
+      }
+
+      // ---- Phép xoay R = Vᵀ (đưa v₁,v₂,v₃ về trục X,Y,Z) dạng trục–góc để nội suy ----
+      function pcRotationAxisAngle(vecs) {
+        const [v1, v2, v3] = vecs;
+        const R = [[v1.x, v1.y, v1.z], [v2.x, v2.y, v2.z], [v3.x, v3.y, v3.z]];
+        const tr = R[0][0] + R[1][1] + R[2][2];
+        const ang = Math.acos(clamp((tr - 1) / 2, -1, 1));
+        if (ang < 1e-9) return { axis: { x: 1, y: 0, z: 0 }, ang: 0 };
+        let axis;
+        if (Math.PI - ang > 1e-4) {
+          axis = V3.norm({ x: R[2][1] - R[1][2], y: R[0][2] - R[2][0], z: R[1][0] - R[0][1] });
+        } else {
+          const xx = Math.sqrt(Math.max(0, (R[0][0] + 1) / 2));
+          const yy = Math.sqrt(Math.max(0, (R[1][1] + 1) / 2));
+          const zz = Math.sqrt(Math.max(0, (R[2][2] + 1) / 2));
+          if (xx >= yy && xx >= zz) axis = { x: xx, y: R[0][1] / (2 * xx), z: R[0][2] / (2 * xx) };
+          else if (yy >= zz) axis = { x: R[0][1] / (2 * yy), y: yy, z: R[1][2] / (2 * yy) };
+          else axis = { x: R[0][2] / (2 * zz), y: R[1][2] / (2 * zz), z: zz };
+          axis = V3.norm(axis);
+        }
+        return { axis, ang };
+      }
+
+      function rotatePartial(p, t) {
+        if (!state.hasValidPCA || t <= 1e-6) return p;
+        const { axis, ang } = state.pcRot;
+        const a = ang * t;
+        const c = Math.cos(a), sn = Math.sin(a);
+        const kxp = V3.cross(axis, p);
+        const kdp = V3.dot(axis, p);
+        return V3.add(V3.add(V3.scale(p, c), V3.scale(kxp, sn)), V3.scale(axis, kdp * (1 - c)));
+      }
+
+      // Hướng các trục PC đang hiển thị (xoay dần về X,Y,Z ở Bước 4)
+      function displayVecs() {
+        const t = state.rotAnim;
+        if (t <= 1e-4) return state.eigenvectors;
+        return state.eigenvectors.map((v) => rotatePartial(v, t));
+      }
+
+      function unstandardize(d) {
+        return (state.zScore && state.rawPoints.length >= 2)
+          ? { x: d.x * state.std.x, y: d.y * state.std.y, z: d.z * state.std.z }
+          : d;
+      }
+
+      function reconRaw(i, k) {
+        const p = k === 1 ? state.proj1DPoints[i] : state.proj2DPoints[i];
+        return V3.add(state.mean, unstandardize(p));
+      }
+
+      function computeReconMSERaw(k) {
+        const N = state.rawPoints.length;
+        if (N < 2 || !state.hasValidPCA) return 0;
+        let sum = 0;
+        for (let i = 0; i < N; i++) sum += V3.lenSq(V3.sub(state.rawPoints[i], reconRaw(i, k)));
+        return sum / N;
+      }
+
+      function isProjStep() { return state.step >= 5 && state.step <= 7; }
+      function residualOrigin(i) { return state.step === 7 ? state.rawPoints[i] : state.centeredPoints[i]; }
+      function planeVisibleForStep() {
+        if (state.step === 6) return false;
+        if (state.step === 7) return state.reconK === 2 && !state.zScore;
+        return true;
+      }
+      function pc1LineVisibleForStep() {
+        return state.step === 6 || (state.step === 7 && state.reconK === 1 && !state.zScore);
+      }
+      function centroidTarget() {
+        if (state.customAxisMode) return V3.create(0, 0, 0);
+        if (state.step === 1) return state.mean;
+        if (state.step === 7) return V3.scale(state.mean, state.projAmount);
+        return V3.create(0, 0, 0);
+      }
+
+      // ---- Biến đổi điểm mới bằng mô hình đã học (out-of-sample) ----
+      function transformNewPoint(p) {
+        const d = V3.sub(p, state.mean);
+        const c = (state.zScore && state.rawPoints.length >= 2)
+          ? { x: d.x / state.std.x, y: d.y / state.std.y, z: d.z / state.std.z }
+          : d;
+        const [v1, v2, v3] = state.eigenvectors;
+        const z = [V3.dot(c, v1), V3.dot(c, v2), V3.dot(c, v3)];
+        const proj2 = V3.add(V3.scale(v1, z[0]), V3.scale(v2, z[1]));
+        const proj1 = V3.scale(v1, z[0]);
+        return {
+          raw: p, c, z, proj2, proj1,
+          recon2: V3.add(state.mean, unstandardize(proj2)),
+          recon1: V3.add(state.mean, unstandardize(proj1)),
+          err2: V3.dist(c, proj2),
+          err1: V3.dist(c, proj1)
+        };
+      }
+
+      function newPointDisplayPos(tp) {
+        if (state.customAxisMode) return tp.c;
+        const t = state.projAmount;
+        switch (state.step) {
+          case 1: return tp.raw;
+          case 2: case 3: return tp.c;
+          case 4: return rotatePartial(tp.c, state.rotAnim);
+          case 5: return V3.lerp(tp.c, tp.proj2, t);
+          case 6: return V3.lerp(tp.c, tp.proj1, t);
+          default: {
+            const k = state.reconK;
+            return V3.lerp(k === 1 ? tp.proj1 : tp.proj2, k === 1 ? tp.recon1 : tp.recon2, t);
+          }
+        }
+      }
+
+      function getTargetPoints() {
+        const N = state.rawPoints.length;
+        if (N === 0) return [];
+        if (state.customAxisMode && state.hasValidPCA) return state.centeredPoints;
+        if (state.step === 1) return state.rawPoints;
+        if (state.step === 2 || state.step === 3 || !state.hasValidPCA) return state.centeredPoints;
+
+        const t = state.projAmount;
+        if (state.step === 4) {
+          return state.centeredPoints.map((p) => rotatePartial(p, state.rotAnim));
+        }
+        if (state.step === 5) {
+          return state.centeredPoints.map((p, i) => V3.lerp(p, state.proj2DPoints[i], t));
+        }
+        if (state.step === 6) {
+          return state.centeredPoints.map((p, i) => V3.lerp(p, state.proj1DPoints[i], t));
+        }
+        const k = state.reconK;
+        return state.centeredPoints.map((p, i) =>
+          V3.lerp(k === 1 ? state.proj1DPoints[i] : state.proj2DPoints[i], reconRaw(i, k), t)
+        );
+      }
+
+      function generatePresetDataset() {
+        const N = state.pointCount;
+        const noise = state.noise;
+        const pts = [];
+        const clusters = [];
+        const offset = { x: 1.8, y: 1.1, z: -1.2 };
+
+        const synthControls = document.getElementById('synthetic-controls');
+        if (state.preset === 'iris') {
+          synthControls.style.opacity = '0.45';
+          synthControls.style.pointerEvents = 'none';
+          for (const row of IRIS_SAMPLES) {
+            pts.push({ x: row[0] - 4.0, y: row[1] - 2.0, z: row[2] }); // chỉ dịch, không co giãn: giữ nguyên Σ của dữ liệu thật
+            clusters.push(row[3]);
+          }
+        } else {
+          synthControls.style.opacity = '1';
+          synthControls.style.pointerEvents = 'auto';
+          for (let i = 0; i < N; i++) {
+            let p;
+            let cid = 0;
+
+            if (state.preset === 'ellipsoid') {
+              p = {
+                x: randn() * 2.9,
+                y: randn() * (1.05 + noise * 0.8),
+                z: randn() * (0.32 + noise * 0.6)
+              };
+              p = V3.add(V3.rotateEuler(p, 0.52, 0.68, -0.32), offset);
+            } else if (state.preset === 'plane') {
+              p = {
+                x: randn() * 2.9,
+                y: randn() * 2.1,
+                z: randn() * (0.06 + noise * 0.24)
+              };
+              p = V3.add(V3.rotateEuler(p, 0.65, 0.45, -0.4), offset);
+            } else if (state.preset === 'clusters') {
+              cid = i % 3;
+              const centers = [
+                { x: -2.5, y: -1.1, z: -0.6 },
+                { x: 0.2, y: 1.8, z: 0.9 },
+                { x: 2.6, y: -0.8, z: -0.3 }
+              ];
+              const c = centers[cid];
+              const spread = 0.42 + noise * 0.65;
+              p = {
+                x: c.x + randn() * spread,
+                y: c.y + randn() * spread,
+                z: c.z + randn() * spread
+              };
+              p = V3.add(V3.rotateEuler(p, 0.3, 0.5, -0.2), offset);
+            } else if (state.preset === 'scale_bias') {
+              const t = randn();
+              p = {
+                x: randn() * 5.2,
+                y: t * 0.55 + randn() * 0.12,
+                z: t * 0.55 + randn() * 0.12
+              };
+              p = V3.add(p, { x: 1.5, y: 0.4, z: -0.4 });
+            } else {
+              if (i < 5) {
+                p = {
+                  x: (Math.random() - 0.5) * 4.5,
+                  y: (Math.random() - 0.5) * 4.5,
+                  z: (i % 2 === 0 ? 1 : -1) * (2.6 + Math.random() * 1.4)
+                };
+              } else {
+                p = {
+                  x: randn() * 2.4,
+                  y: randn() * 1.9,
+                  z: randn() * (0.55 + noise * 0.9)
+                };
+              }
+              p = V3.add(V3.rotateEuler(p, 0.55, 0.45, -0.3), offset);
+            }
+
+            pts.push(p);
+            clusters.push(cid);
+          }
+        }
+
+        state.rawPoints = pts;
+        state.clusterIds = clusters;
+        state.selectedIdx = -1;
+        syncAfterDataChange(false);
+      }
+
+      // =======================================================================
+      // 5. HAI BỘ DỰNG HÌNH 3D ĐỘC LẬP (THREE.JS WEBGL + CANVAS 2D HiDPI DỰ PHÒNG)
+      // =======================================================================
+      const viewportEl = document.getElementById('viewport-container');
+      const labelsLayer = document.getElementById('labels-layer');
+      const engineBadge = document.getElementById('engine-badge');
+
+      function makeLabel(text, color) {
+        const el = document.createElement('div');
+        el.className = 'label-3d';
+        el.textContent = text;
+        el.style.color = color;
+        el.style.borderColor = color;
+        labelsLayer.appendChild(el);
+        return el;
+      }
+
+      const labels = {
+        x: makeLabel('X', '#dc2626'),
+        y: makeLabel('Y', '#15803d'),
+        z: makeLabel('Z', '#1d4ed8'),
+        mean: makeLabel('μ (Trọng tâm)', '#a16207'),
+        pc1: makeLabel('PC1', '#047857'),
+        pc2: makeLabel('PC2', '#b45309'),
+        pc3: makeLabel('PC3', '#be123c'),
+        custom: makeLabel('Trục thử nghiệm', '#6d28d9'),
+        newpt: makeLabel('★ mới', '#7c3aed')
+      };
+
+      function placeLabel(el, worldPos, visible, basis) {
+        if (!visible) {
+          el.style.opacity = '0';
+          return;
+        }
+        const pr = projectPoint3D(worldPos, basis);
+        if (!pr.visible || pr.x < -40 || pr.x > basis.width + 40 || pr.y < -40 || pr.y > basis.height + 40) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.opacity = '1';
+        el.style.transform = `translate(-50%, -50%) translate(${pr.x.toFixed(1)}px, ${pr.y.toFixed(1)}px)`;
+      }
+
+      let rendererMode = 'canvas2d';
+      let threeCtx = null;
+      let canvas2dCtx = null;
+
+      function initThreeEngine() {
+        if (typeof window.THREE === 'undefined') return false;
+        const THREE = window.THREE;
+        try {
+          const w = Math.max(viewportEl.clientWidth, 300);
+          const h = Math.max(viewportEl.clientHeight, 240);
+
+          const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: false,
+            preserveDrawingBuffer: true,
+            powerPreference: 'high-performance'
+          });
+          const pal = getThemePalette();
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+          renderer.setClearColor(pal.clearHex, 1);
+          renderer.domElement.style.position = 'absolute';
+          renderer.domElement.style.inset = '0';
+          viewportEl.insertBefore(renderer.domElement, viewportEl.firstChild);
+
+          const scene = new THREE.Scene();
+          scene.fog = new THREE.FogExp2(pal.fogHex, 0.012);
+
+          const camera = new THREE.PerspectiveCamera(state.cam.fov, w / h, 0.1, 200);
+
+          scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+          const dl1 = new THREE.DirectionalLight(0xffffff, 0.9);
+          dl1.position.set(12, 16, 12);
+          scene.add(dl1);
+          const dl2 = new THREE.DirectionalLight(0xcbd5e1, 0.5);
+          dl2.position.set(-10, -8, -10);
+          scene.add(dl2);
+
+          const axesGroup = new THREE.Group();
+          scene.add(axesGroup);
+
+          const grid = new THREE.GridHelper(16, 16, pal.gridMain, pal.gridSub);
+          grid.position.y = -4.2;
+          axesGroup.add(grid);
+
+          const AXIS_LEN = 5.8;
+          function makeAxis(dir, color) {
+            const g = new THREE.Group();
+            const geom = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(-dir.x * 2.5, -dir.y * 2.5, -dir.z * 2.5),
+              new THREE.Vector3(dir.x * AXIS_LEN, dir.y * AXIS_LEN, dir.z * AXIS_LEN)
+            ]);
+            const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.65 }));
+            const cone = new THREE.Mesh(
+              new THREE.ConeGeometry(0.1, 0.3, 12),
+              new THREE.MeshBasicMaterial({ color })
+            );
+            cone.position.set(dir.x * AXIS_LEN, dir.y * AXIS_LEN, dir.z * AXIS_LEN);
+            cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dir.x, dir.y, dir.z));
+            g.add(line, cone);
+            return g;
+          }
+          axesGroup.add(makeAxis({ x: 1, y: 0, z: 0 }, 0xdc2626));
+          axesGroup.add(makeAxis({ x: 0, y: 1, z: 0 }, 0x15803d));
+          axesGroup.add(makeAxis({ x: 0, y: 0, z: 1 }, 0x1d4ed8));
+
+          const centroidGroup = new THREE.Group();
+          const cCore = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 20, 20),
+            new THREE.MeshBasicMaterial({ color: 0xeab308 })
+          );
+          const cHalo = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 20, 20),
+            new THREE.MeshBasicMaterial({ color: 0xeab308, transparent: true, opacity: 0.28 })
+          );
+          centroidGroup.add(cCore, cHalo);
+          scene.add(centroidGroup);
+
+          const highlightRing = new THREE.Mesh(
+            new THREE.SphereGeometry(0.30, 18, 18),
+            new THREE.MeshBasicMaterial({ color: pal.highlightHex, wireframe: true, transparent: true, opacity: 0.95 })
+          );
+          highlightRing.visible = false;
+          scene.add(highlightRing);
+
+          const pcGroup = new THREE.Group();
+          scene.add(pcGroup);
+
+          function makePCArrow(color) {
+            const g = new THREE.Group();
+            const mat = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.3, shininess: 60 });
+            const shaftGeom = new THREE.CylinderGeometry(0.05, 0.05, 1, 14);
+            shaftGeom.translate(0, 0.5, 0);
+            const shaft = new THREE.Mesh(shaftGeom, mat);
+            const headGeom = new THREE.ConeGeometry(0.15, 0.38, 16);
+            headGeom.translate(0, 0.19, 0);
+            const head = new THREE.Mesh(headGeom, mat);
+            const negGeom = new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, 0, 0),
+              new THREE.Vector3(0, -1, 0)
+            ]);
+            const negLine = new THREE.Line(negGeom, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 }));
+            g.add(shaft, head, negLine);
+            g.userData = { shaft, head, negLine };
+            return g;
+          }
+
+          const pcArrows = [
+            makePCArrow(pal.pcHex[0]),
+            makePCArrow(pal.pcHex[1]),
+            makePCArrow(pal.pcHex[2])
+          ];
+          pcArrows.forEach((a) => pcGroup.add(a));
+
+          const pc1LineGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, -1, 0),
+            new THREE.Vector3(0, 1, 0)
+          ]);
+          const pc1HighlightLine = new THREE.Line(
+            pc1LineGeom,
+            new THREE.LineBasicMaterial({ color: pal.pcHex[0], transparent: true, opacity: 0.9 })
+          );
+          pcGroup.add(pc1HighlightLine);
+
+          const planeGroup = new THREE.Group();
+          const planeGeom = new THREE.PlaneGeometry(1, 1, 6, 6);
+          const planeMesh = new THREE.Mesh(
+            planeGeom,
+            new THREE.MeshBasicMaterial({ color: pal.planeHex, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false })
+          );
+          const planeWire = new THREE.LineSegments(
+            new THREE.WireframeGeometry(planeGeom),
+            new THREE.LineBasicMaterial({ color: pal.planeHex, transparent: true, opacity: 0.25 })
+          );
+          const planeBorder = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)),
+            new THREE.LineBasicMaterial({ color: pal.planeBorderHex, transparent: true, opacity: 0.65 })
+          );
+          planeGroup.add(planeMesh, planeWire, planeBorder);
+          pcGroup.add(planeGroup);
+
+          const ellipsoidGroup = new THREE.Group();
+          function makeUnitCircleLoop(planeType, color) {
+            const pts = [];
+            const segs = 64;
+            for (let i = 0; i < segs; i++) {
+              const a = (i / segs) * Math.PI * 2;
+              if (planeType === 'xy') pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
+              else if (planeType === 'xz') pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
+              else pts.push(new THREE.Vector3(0, Math.cos(a), Math.sin(a)));
+            }
+            const g = new THREE.BufferGeometry().setFromPoints(pts);
+            return new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55 }));
+          }
+          ellipsoidGroup.add(makeUnitCircleLoop('xy', pal.pcHex[0]));
+          ellipsoidGroup.add(makeUnitCircleLoop('xz', pal.pcHex[1]));
+          ellipsoidGroup.add(makeUnitCircleLoop('yz', pal.pcHex[2]));
+          pcGroup.add(ellipsoidGroup);
+
+          const customAxisGroup = new THREE.Group();
+          const customLineGeom = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, -5.2, 0),
+            new THREE.Vector3(0, 5.2, 0)
+          ]);
+          const customLine = new THREE.Line(
+            customLineGeom,
+            new THREE.LineBasicMaterial({ color: pal.customHex, transparent: true, opacity: 0.95 })
+          );
+          const customHead = new THREE.Mesh(
+            new THREE.ConeGeometry(0.14, 0.36, 14),
+            new THREE.MeshBasicMaterial({ color: pal.customHex })
+          );
+          customHead.position.set(0, 5.2, 0);
+          customAxisGroup.add(customLine, customHead);
+          customAxisGroup.visible = false;
+          scene.add(customAxisGroup);
+
+          threeCtx = {
+            THREE, renderer, scene, camera, axesGroup, grid, centroidGroup, cHalo,
+            highlightRing, pcGroup, pcArrows, pc1HighlightLine, planeGroup, planeMesh, planeWire, planeBorder,
+            ellipsoidGroup, customAxisGroup, customLine, customHead,
+            pointsGroup: new THREE.Group(),
+            ghostGroup: new THREE.Group(),
+            anomalyGroup: new THREE.Group(),
+            pointMeshes: [],
+            ghostMeshes: [],
+            anomalyRings: [],
+            residualLines: null,
+            customProjLines: null,
+            sharedSphereGeom: new THREE.SphereGeometry(0.135, 14, 14),
+            sharedGhostGeom: new THREE.SphereGeometry(0.085, 10, 10),
+            sharedAnomGeom: new THREE.SphereGeometry(0.24, 14, 14)
+          };
+          scene.add(threeCtx.pointsGroup);
+          scene.add(threeCtx.ghostGroup);
+          scene.add(threeCtx.anomalyGroup);
+          rendererMode = 'webgl';
+          engineBadge.textContent = 'WebGL 3D (Three.js)';
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function initCanvas2DEngine() {
+        const canvas = document.createElement('canvas');
+        canvas.style.position = 'absolute';
+        canvas.style.inset = '0';
+        viewportEl.insertBefore(canvas, viewportEl.firstChild);
+        const ctx = canvas.getContext('2d');
+        canvas2dCtx = { canvas, ctx, width: 800, height: 600 };
+        rendererMode = 'canvas2d';
+        engineBadge.textContent = '3D Canvas HiDPI';
+      }
+
+      function resizeViewport() {
+        const w = Math.max(viewportEl.clientWidth || 0, 1);
+        const h = Math.max(viewportEl.clientHeight || 0, 1);
+        if (rendererMode === 'webgl' && threeCtx) {
+          threeCtx.camera.aspect = w / h;
+          threeCtx.camera.updateProjectionMatrix();
+          threeCtx.renderer.setSize(w, h);
+        } else if (canvas2dCtx) {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas2dCtx.width = w;
+          canvas2dCtx.height = h;
+          canvas2dCtx.canvas.width = Math.round(w * dpr);
+          canvas2dCtx.canvas.height = Math.round(h * dpr);
+          canvas2dCtx.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        renderRightCharts();
+      }
+
+      function rebuildThreeMeshes() {
+        if (!threeCtx) return;
+        const { THREE, pointsGroup, ghostGroup, anomalyGroup, scene } = threeCtx;
+        const pal = getThemePalette();
+
+        threeCtx.pointMeshes.forEach((m) => { pointsGroup.remove(m); m.material.dispose(); });
+        threeCtx.ghostMeshes.forEach((m) => { ghostGroup.remove(m); m.material.dispose(); });
+        threeCtx.anomalyRings.forEach((m) => { anomalyGroup.remove(m); m.material.dispose(); });
+        threeCtx.pointMeshes = [];
+        threeCtx.ghostMeshes = [];
+        threeCtx.anomalyRings = [];
+
+        if (threeCtx.residualLines) {
+          scene.remove(threeCtx.residualLines);
+          threeCtx.residualLines.geometry.dispose();
+          threeCtx.residualLines.material.dispose();
+          threeCtx.residualLines = null;
+        }
+        if (threeCtx.customProjLines) {
+          scene.remove(threeCtx.customProjLines);
+          threeCtx.customProjLines.geometry.dispose();
+          threeCtx.customProjLines.material.dispose();
+          threeCtx.customProjLines = null;
+        }
+
+        const N = state.rawPoints.length;
+        if (N === 0) return;
+
+        for (let i = 0; i < N; i++) {
+          const col = state.pointColors[i] ? state.pointColors[i].hex : 0x1d4ed8;
+          const pm = new THREE.Mesh(
+            threeCtx.sharedSphereGeom,
+            new THREE.MeshPhongMaterial({ color: col, shininess: 70 })
+          );
+          const pos = state.currentPositions[i] || state.rawPoints[i];
+          pm.position.set(pos.x, pos.y, pos.z);
+          pointsGroup.add(pm);
+          threeCtx.pointMeshes.push(pm);
+
+          const gm = new THREE.Mesh(
+            threeCtx.sharedGhostGeom,
+            new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.28 })
+          );
+          const cp = state.centeredPoints[i] || pos;
+          gm.position.set(cp.x, cp.y, cp.z);
+          ghostGroup.add(gm);
+          threeCtx.ghostMeshes.push(gm);
+
+          const am = new THREE.Mesh(
+            threeCtx.sharedAnomGeom,
+            new THREE.MeshBasicMaterial({ color: 0xdc2626, wireframe: true, transparent: true, opacity: 0.9 })
+          );
+          am.visible = false;
+          anomalyGroup.add(am);
+          threeCtx.anomalyRings.push(am);
+        }
+
+        const resGeom = new THREE.BufferGeometry();
+        resGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+        threeCtx.residualLines = new THREE.LineSegments(
+          resGeom,
+          new THREE.LineBasicMaterial({ color: pal.residualHex, transparent: true, opacity: 0.65 })
+        );
+        scene.add(threeCtx.residualLines);
+
+        const cGeom = new THREE.BufferGeometry();
+        cGeom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3));
+        threeCtx.customProjLines = new THREE.LineSegments(
+          cGeom,
+          new THREE.LineBasicMaterial({ color: pal.customHex, transparent: true, opacity: 0.5 })
+        );
+        scene.add(threeCtx.customProjLines);
+      }
+
+      function updateThreePointColors() {
+        if (!threeCtx) return;
+        for (let i = 0; i < threeCtx.pointMeshes.length; i++) {
+          if (state.pointColors[i]) {
+            threeCtx.pointMeshes[i].material.color.setHex(state.pointColors[i].hex);
+          }
+        }
+      }
+
+      function applyThemeToScene() {
+        const pal = getThemePalette();
+        document.documentElement.setAttribute('data-theme', state.theme);
+        document.getElementById('btn-theme').textContent = state.theme === 'light' ? '🌙' : '☀️';
+
+        labels.pc1.style.color = pal.pcCss[0];
+        labels.pc1.style.borderColor = pal.pcCss[0];
+        labels.pc2.style.color = pal.pcCss[1];
+        labels.pc2.style.borderColor = pal.pcCss[1];
+        labels.pc3.style.color = pal.pcCss[2];
+        labels.pc3.style.borderColor = pal.pcCss[2];
+        labels.custom.style.color = pal.customCss;
+        labels.custom.style.borderColor = pal.customCss;
+
+        if (threeCtx) {
+          const { THREE, renderer, scene, axesGroup } = threeCtx;
+          renderer.setClearColor(pal.clearHex, 1);
+          scene.fog.color.setHex(pal.fogHex);
+
+          if (threeCtx.grid) {
+            axesGroup.remove(threeCtx.grid);
+            threeCtx.grid.geometry.dispose();
+            threeCtx.grid = new THREE.GridHelper(16, 16, pal.gridMain, pal.gridSub);
+            threeCtx.grid.position.y = -4.2;
+            axesGroup.add(threeCtx.grid);
+          }
+
+          threeCtx.highlightRing.material.color.setHex(pal.highlightHex);
+          threeCtx.planeMesh.material.color.setHex(pal.planeHex);
+          threeCtx.planeWire.material.color.setHex(pal.planeHex);
+          threeCtx.planeBorder.material.color.setHex(pal.planeBorderHex);
+          threeCtx.customLine.material.color.setHex(pal.customHex);
+          threeCtx.customHead.material.color.setHex(pal.customHex);
+          if (threeCtx.residualLines) threeCtx.residualLines.material.color.setHex(pal.residualHex);
+          if (threeCtx.customProjLines) threeCtx.customProjLines.material.color.setHex(pal.customHex);
+
+          threeCtx.pcArrows.forEach((a, k) => {
+            a.userData.shaft.material.color.setHex(pal.pcHex[k]);
+            a.userData.shaft.material.emissive.setHex(pal.pcHex[k]);
+            a.userData.negLine.material.color.setHex(pal.pcHex[k]);
+          });
+        }
+
+        computePointColors();
+        updateThreePointColors();
+        renderRightCharts();
+      }
+
+      function renderCanvas2DScene(basis, elapsed, activeHighlightIdx) {
+        const { ctx, width, height } = canvas2dCtx;
+        if (width <= 0 || height <= 0) return;
+        const pal = getThemePalette();
+        const DV = displayVecs();
+        ctx.clearRect(0, 0, width, height);
+
+        const bgGrad = ctx.createRadialGradient(width * 0.5, height * 0.48, 20, width * 0.5, height * 0.5, Math.max(width, height) * 0.65);
+        if (pal.isLight) {
+          bgGrad.addColorStop(0, '#ffffff');
+          bgGrad.addColorStop(0.55, '#f8fafc');
+          bgGrad.addColorStop(1, '#e2e8f0');
+        } else {
+          bgGrad.addColorStop(0, '#132038');
+          bgGrad.addColorStop(0.55, '#0b1120');
+          bgGrad.addColorStop(1, '#060a14');
+        }
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        const drawSeg = (a, b, strokeStyle, lineWidth = 1, dashed = false) => {
+          const pa = projectPoint3D(a, basis);
+          const pb = projectPoint3D(b, basis);
+          if (!pa.visible || !pb.visible) return;
+          ctx.save();
+          ctx.beginPath();
+          if (dashed) ctx.setLineDash([4, 4]);
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        // 1. Lưới & trục XYZ
+        if (state.showAxes) {
+          const yGrid = -4.2;
+          for (let g = -8; g <= 8; g += 2) {
+            const col = pal.isLight
+              ? (g === 0 ? 'rgba(100,116,139,0.55)' : 'rgba(148,163,184,0.45)')
+              : (g === 0 ? 'rgba(100,116,139,0.35)' : 'rgba(51,65,85,0.28)');
+            drawSeg({ x: g, y: yGrid, z: -8 }, { x: g, y: yGrid, z: 8 }, col, 1);
+            drawSeg({ x: -8, y: yGrid, z: g }, { x: 8, y: yGrid, z: g }, col, 1);
+          }
+          drawSeg({ x: -2.5, y: 0, z: 0 }, { x: 5.8, y: 0, z: 0 }, 'rgba(220,38,38,0.75)', 1.7);
+          drawSeg({ x: 0, y: -2.5, z: 0 }, { x: 0, y: 5.8, z: 0 }, 'rgba(21,128,61,0.75)', 1.7);
+          drawSeg({ x: 0, y: 0, z: -2.5 }, { x: 0, y: 0, z: 5.8 }, 'rgba(29,78,216,0.75)', 1.7);
+        }
+
+        const showPC = state.pcScaleAnim > 0.02 && state.hasValidPCA;
+
+        // 2. Ellipsoid hiệp phương sai 2σ
+        if (showPC && state.showEllipsoid) {
+          const r1 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[0])) * state.pcScaleAnim;
+          const r2 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[1])) * state.pcScaleAnim;
+          const r3 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[2])) * state.pcScaleAnim;
+          const [v1, v2, v3] = DV;
+          const c = state.animCentroid;
+          const drawEllipse = (u, ru, wv, rw, col) => {
+            ctx.save();
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i <= 48; i++) {
+              const a = (i / 48) * Math.PI * 2;
+              const pt = V3.add(c, V3.add(V3.scale(u, Math.cos(a) * ru), V3.scale(wv, Math.sin(a) * rw)));
+              const pr = projectPoint3D(pt, basis);
+              if (!pr.visible) { started = false; continue; }
+              if (!started) { ctx.moveTo(pr.x, pr.y); started = true; }
+              else ctx.lineTo(pr.x, pr.y);
+            }
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            ctx.restore();
+          };
+          drawEllipse(v1, r1, v2, r2, pal.pcCss[0] + '88');
+          drawEllipse(v1, r1, v3, r3, pal.pcCss[1] + '88');
+          drawEllipse(v2, r2, v3, r3, pal.pcCss[2] + '88');
+        }
+
+        // 3. Mặt phẳng PC1-PC2
+        if (showPC && state.showPlane && planeVisibleForStep() && !state.customAxisMode) {
+          const v1 = DV[0], v2 = DV[1];
+          const hw = Math.max(1.6, Math.sqrt(Math.max(0.05, state.eigenvalues[0])) * 2.25) * state.pcScaleAnim;
+          const hh = Math.max(1.3, Math.sqrt(Math.max(0.05, state.eigenvalues[1])) * 2.25) * state.pcScaleAnim;
+          const c = state.animCentroid;
+          const corners = [
+            V3.add(c, V3.add(V3.scale(v1, -hw), V3.scale(v2, -hh))),
+            V3.add(c, V3.add(V3.scale(v1, hw), V3.scale(v2, -hh))),
+            V3.add(c, V3.add(V3.scale(v1, hw), V3.scale(v2, hh))),
+            V3.add(c, V3.add(V3.scale(v1, -hw), V3.scale(v2, hh)))
+          ].map((pt) => projectPoint3D(pt, basis));
+
+          if (corners.every((p) => p.visible)) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(corners[0].x, corners[0].y);
+            for (let k = 1; k < 4; k++) ctx.lineTo(corners[k].x, corners[k].y);
+            ctx.closePath();
+            ctx.fillStyle = pal.isLight ? 'rgba(29, 78, 216, 0.08)' : 'rgba(16, 185, 129, 0.12)';
+            ctx.fill();
+            ctx.strokeStyle = pal.isLight ? 'rgba(29, 78, 216, 0.5)' : 'rgba(56, 189, 248, 0.45)';
+            ctx.lineWidth = 1.25;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 4. Trục thử nghiệm tự xoay & đường chiếu
+        if (state.customAxisMode && state.hasValidPCA) {
+          const u = getCustomAxisDir();
+          drawSeg(V3.scale(u, -5.2), V3.scale(u, 5.2), pal.customCss, 3);
+          for (let i = 0; i < state.centeredPoints.length; i++) {
+            const p = state.centeredPoints[i];
+            const proj = V3.scale(u, V3.dot(p, u));
+            drawSeg(p, proj, pal.isLight ? 'rgba(109, 40, 217, 0.4)' : 'rgba(167, 139, 250, 0.4)', 1.1, true);
+          }
+        }
+
+        // 5. Đường sai số chiếu
+        const showRes = !state.customAxisMode && state.showResiduals && state.hasValidPCA && isProjStep();
+        if (showRes) {
+          for (let i = 0; i < state.currentPositions.length; i++) {
+            const isAnom = state.anomalyMode && state.anomalyFlags[i];
+            drawSeg(
+              residualOrigin(i),
+              state.currentPositions[i],
+              isAnom ? 'rgba(220, 38, 38, 0.92)' : 'rgba(190, 18, 60, 0.55)',
+              isAnom ? 2.2 : 1.2,
+              !isAnom
+            );
+          }
+        }
+
+        // 6. Vẽ điểm theo độ sâu Z
+        const drawables = [];
+        const showGhostNow = !state.customAxisMode && state.showGhost && state.hasValidPCA && isProjStep();
+
+        if (showGhostNow) {
+          for (let i = 0; i < state.centeredPoints.length; i++) {
+            const pr = projectPoint3D(residualOrigin(i), basis);
+            if (pr.visible) drawables.push({ z: pr.z, type: 'ghost', pr });
+          }
+        }
+
+        for (let i = 0; i < state.currentPositions.length; i++) {
+          const pr = projectPoint3D(state.currentPositions[i], basis);
+          if (pr.visible) {
+            drawables.push({ z: pr.z, type: 'point', pr, col: state.pointColors[i], idx: i });
+          }
+        }
+
+        if (state.rawPoints.length > 0) {
+          const prC = projectPoint3D(state.animCentroid, basis);
+          if (prC.visible) drawables.push({ z: prC.z, type: 'centroid', pr: prC });
+        }
+
+        drawables.sort((a, b) => b.z - a.z);
+
+        for (let i = 0; i < drawables.length; i++) {
+          const item = drawables[i];
+          const { x, y, scale } = item.pr;
+
+          if (item.type === 'ghost') {
+            const r = clamp(0.08 * scale, 2, 7);
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(100, 116, 139, 0.32)';
+            ctx.fill();
+          } else if (item.type === 'point') {
+            const r = clamp(0.14 * scale, 3.2, 14);
+            const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+            g.addColorStop(0, '#ffffff');
+            g.addColorStop(0.35, item.col.css);
+            g.addColorStop(1, `rgba(${Math.round(item.col.r * 0.45)}, ${Math.round(item.col.g * 0.45)}, ${Math.round(item.col.b * 0.45)}, 0.96)`);
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = g;
+            ctx.fill();
+            if (pal.isLight) {
+              ctx.strokeStyle = 'rgba(2, 6, 23, 0.35)';
+              ctx.lineWidth = 0.9;
+              ctx.stroke();
+            }
+
+            if (state.anomalyMode && state.anomalyFlags[item.idx]) {
+              const anomR = r + 4 + Math.sin(elapsed * 8 + item.idx) * 2.5;
+              ctx.beginPath();
+              ctx.arc(x, y, anomR, 0, Math.PI * 2);
+              ctx.strokeStyle = '#dc2626';
+              ctx.lineWidth = 2;
+              ctx.stroke();
+            }
+
+            if (item.idx === activeHighlightIdx) {
+              const pulseR = r + 5 + Math.sin(elapsed * 9) * 3;
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(x, y, pulseR, 0, Math.PI * 2);
+              ctx.strokeStyle = pal.isLight ? '#1d4ed8' : '#38bdf8';
+              ctx.lineWidth = 2.4;
+              ctx.setLineDash([4, 3]);
+              ctx.stroke();
+              ctx.restore();
+            }
+          } else if (item.type === 'centroid') {
+            const r = clamp(0.20 * scale, 4.5, 16);
+            const haloR = r * (1.7 + 0.22 * Math.sin(elapsed * 3.5));
+            ctx.beginPath();
+            ctx.arc(x, y, haloR, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.26)';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = '#eab308';
+            ctx.fill();
+            ctx.strokeStyle = '#713f12';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+
+        // 7. Vẽ 3 mũi tên trục PC1, PC2, PC3
+        if (showPC) {
+          const pcHex = pal.pcCss;
+          for (let k = 0; k < 3; k++) {
+            const dir = DV[k];
+            const len = Math.max(0.85, Math.sqrt(Math.max(0.04, state.eigenvalues[k])) * 2.05) * state.pcScaleAnim;
+            const start = state.animCentroid;
+            const end = V3.add(start, V3.scale(dir, len));
+            const neg = V3.add(start, V3.scale(dir, -len * 0.65));
+
+            drawSeg(neg, start, pcHex[k] + '77', 1.7, true);
+            const p0 = projectPoint3D(start, basis);
+            const p1 = projectPoint3D(end, basis);
+            if (p0.visible && p1.visible) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.strokeStyle = pcHex[k];
+              ctx.lineWidth = 3.4;
+              ctx.lineCap = 'round';
+              ctx.stroke();
+
+              const ang = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+              const headLen = 11;
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p1.x - headLen * Math.cos(ang - 0.42), p1.y - headLen * Math.sin(ang - 0.42));
+              ctx.lineTo(p1.x - headLen * Math.cos(ang + 0.42), p1.y - headLen * Math.sin(ang + 0.42));
+              ctx.closePath();
+              ctx.fillStyle = pcHex[k];
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // =======================================================================
+      // 6. ĐIỀU KHIỂN CAMERA 3D & CHỌN ĐIỂM (CLICK-TO-INSPECT)
+      // =======================================================================
+      const pointer = {
+        dragging: false,
+        panning: false,
+        moved: false,
+        downX: 0,
+        downY: 0,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0
+      };
+
+      viewportEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      viewportEl.addEventListener('mousedown', (e) => {
+        state.cam.transition = null;
+        pointer.dragging = true;
+        pointer.moved = false;
+        pointer.panning = (e.button === 2 || e.shiftKey);
+        pointer.downX = pointer.lastX = e.clientX;
+        pointer.downY = pointer.lastY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!pointer.dragging) return;
+        const dx = e.clientX - pointer.lastX;
+        const dy = e.clientY - pointer.lastY;
+        if (Math.hypot(e.clientX - pointer.downX, e.clientY - pointer.downY) > 4) {
+          pointer.moved = true;
+        }
+        pointer.lastX = e.clientX;
+        pointer.lastY = e.clientY;
+
+        if (pointer.panning) {
+          const basis = computeCameraBasis(viewportEl.clientWidth || 800, viewportEl.clientHeight || 600);
+          const panSpeed = state.cam.radius * 0.0014;
+          state.cam.target = V3.add(
+            state.cam.target,
+            V3.add(V3.scale(basis.right, -dx * panSpeed), V3.scale(basis.up, dy * panSpeed))
+          );
+        } else {
+          state.cam.theta -= dx * 0.0075;
+          state.cam.phi = clamp(state.cam.phi - dy * 0.0075, 0.06, Math.PI - 0.06);
+        }
+        updateCamPosFromSpherical();
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (pointer.dragging && !pointer.moved) {
+          const rect = viewportEl.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          if (mx >= 0 && my >= 0 && mx <= rect.width && my <= rect.height) {
+            const basis = computeCameraBasis(rect.width, rect.height);
+            let bestIdx = -1;
+            let bestDist = 18;
+            for (let i = 0; i < state.currentPositions.length; i++) {
+              const pr = projectPoint3D(state.currentPositions[i], basis);
+              if (!pr.visible) continue;
+              const d = Math.hypot(pr.x - mx, pr.y - my);
+              if (d < bestDist) {
+                bestDist = d;
+                bestIdx = i;
+              }
+            }
+            if (bestIdx >= 0) {
+              selectPointForInspector(bestIdx);
+            }
+          }
+        }
+        pointer.dragging = false;
+        pointer.panning = false;
+      });
+
+      viewportEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        state.cam.transition = null;
+        const factor = e.deltaY > 0 ? 1.08 : 0.92;
+        state.cam.radius = clamp(state.cam.radius * factor, 4.5, 42);
+        updateCamPosFromSpherical();
+      }, { passive: false });
+
+      viewportEl.addEventListener('touchstart', (e) => {
+        state.cam.transition = null;
+        if (e.touches.length === 1) {
+          pointer.dragging = true;
+          pointer.lastX = e.touches[0].clientX;
+          pointer.lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          pointer.dragging = false;
+          pointer.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1 && pointer.dragging) {
+          const dx = e.touches[0].clientX - pointer.lastX;
+          const dy = e.touches[0].clientY - pointer.lastY;
+          pointer.lastX = e.touches[0].clientX;
+          pointer.lastY = e.touches[0].clientY;
+          state.cam.theta -= dx * 0.008;
+          state.cam.phi = clamp(state.cam.phi - dy * 0.008, 0.06, Math.PI - 0.06);
+          updateCamPosFromSpherical();
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (pointer.pinchDist > 0) {
+            state.cam.radius = clamp(state.cam.radius * (pointer.pinchDist / dist), 4.5, 42);
+            updateCamPosFromSpherical();
+          }
+          pointer.pinchDist = dist;
+        }
+      }, { passive: true });
+
+      viewportEl.addEventListener('touchend', () => {
+        pointer.dragging = false;
+        pointer.pinchDist = 0;
+      });
+
+      // =======================================================================
+      // 7. VÒNG LẶP ANIMATION 60 FPS AN TOÀN
+      // =======================================================================
+      let lastTime = performance.now();
+      let elapsed = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        try {
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+          elapsed += dt;
+
+          const lerpAlpha = 1 - Math.exp(-8 * dt);
+
+          if (state.customSnapAnim) {
+            const sa = state.customSnapAnim;
+            sa.t = Math.min(1, sa.t + dt * 2.4);
+            const ease = 1 - Math.pow(1 - sa.t, 3);
+            state.customAzim = sa.startAz + (sa.endAz - sa.startAz) * ease;
+            state.customElev = sa.startEl + (sa.endEl - sa.startEl) * ease;
+            const normAz = ((Math.round(state.customAzim) % 360) + 360) % 360;
+            const normEl = Math.round(state.customElev);
+            document.getElementById('slider-azim').value = normAz;
+            document.getElementById('lbl-azim').textContent = `${normAz}°`;
+            document.getElementById('slider-elev').value = normEl;
+            document.getElementById('lbl-elev').textContent = `${normEl}°`;
+            updateLabUI();
+            if (sa.t >= 1) state.customSnapAnim = null;
+          }
+
+          if (state.cam.transition) {
+            const tr = state.cam.transition;
+            tr.t = Math.min(1, tr.t + dt * 1.9);
+            const ease = 1 - Math.pow(1 - tr.t, 3);
+            state.cam.pos = V3.lerp(tr.startPos, tr.endPos, ease);
+            state.cam.target = V3.lerp(tr.startTarget, tr.endTarget, ease);
+
+            const offset = V3.sub(state.cam.pos, state.cam.target);
+            const r = Math.max(0.1, V3.len(offset));
+            state.cam.radius = r;
+            state.cam.phi = clamp(Math.acos(clamp(offset.y / r, -0.998, 0.998)), 0.06, Math.PI - 0.06);
+            state.cam.theta = Math.atan2(offset.x, offset.z);
+            if (tr.t >= 1) state.cam.transition = null;
+          } else if (state.autoRotate && !pointer.dragging) {
+            state.cam.theta += dt * 0.35;
+            updateCamPosFromSpherical();
+          }
+
+          const targetRot = (state.step === 4 && !state.customAxisMode && state.hasValidPCA) ? state.projAmount : 0;
+          state.rotAnim += (targetRot - state.rotAnim) * lerpAlpha;
+          if (Math.abs(targetRot - state.rotAnim) < 1e-4) state.rotAnim = targetRot;
+
+          const targets = getTargetPoints();
+          const N = state.currentPositions.length;
+          for (let i = 0; i < N; i++) {
+            state.currentPositions[i] = V3.lerp(state.currentPositions[i], targets[i], lerpAlpha);
+          }
+
+          const targetCentroid = centroidTarget();
+          state.animCentroid = V3.lerp(state.animCentroid, targetCentroid, lerpAlpha);
+
+          const targetPcScale = ((state.step >= 3 || state.customAxisMode) && state.hasValidPCA && !(state.step === 7 && state.zScore && !state.customAxisMode)) ? 1 : 0;
+          state.pcScaleAnim += (targetPcScale - state.pcScaleAnim) * lerpAlpha;
+          const DV = displayVecs();
+
+          if (state.highlightTimer > 0) state.highlightTimer -= dt;
+          const activeHighlightIdx = state.hoveredIdx >= 0
+            ? state.hoveredIdx
+            : (state.selectedIdx >= 0 ? state.selectedIdx : (state.highlightTimer > 0 ? state.highlightIdx : -1));
+
+          const pcTips = [0, 1, 2].map((k) => {
+            const len = Math.max(0.85, Math.sqrt(Math.max(0.04, state.eigenvalues[k])) * 2.05) * state.pcScaleAnim;
+            return V3.add(state.animCentroid, V3.scale(DV[k], len + 0.55));
+          });
+
+          const w = viewportEl.clientWidth || 800;
+          const h = viewportEl.clientHeight || 600;
+          if (w <= 0 || h <= 0) return;
+          const basis = computeCameraBasis(w, h);
+
+          if (rendererMode === 'webgl' && threeCtx) {
+            const { THREE, renderer, scene, camera } = threeCtx;
+            camera.position.set(state.cam.pos.x, state.cam.pos.y, state.cam.pos.z);
+            camera.lookAt(state.cam.target.x, state.cam.target.y, state.cam.target.z);
+
+            threeCtx.axesGroup.visible = state.showAxes;
+            threeCtx.centroidGroup.visible = N > 0;
+            threeCtx.centroidGroup.position.set(state.animCentroid.x, state.animCentroid.y, state.animCentroid.z);
+            const pulse = 1 + 0.16 * Math.sin(elapsed * 3.5);
+            threeCtx.cHalo.scale.set(pulse, pulse, pulse);
+
+            const showRes = !state.customAxisMode && state.showResiduals && state.hasValidPCA && isProjStep();
+            const showGhostNow = !state.customAxisMode && state.showGhost && state.hasValidPCA && isProjStep();
+            threeCtx.ghostGroup.visible = showGhostNow;
+
+            const lineAttr = threeCtx.residualLines ? threeCtx.residualLines.geometry.attributes.position : null;
+            const cAttr = threeCtx.customProjLines ? threeCtx.customProjLines.geometry.attributes.position : null;
+            const uCustom = getCustomAxisDir();
+
+            for (let i = 0; i < N; i++) {
+              const p = state.currentPositions[i];
+              if (threeCtx.pointMeshes[i]) {
+                threeCtx.pointMeshes[i].position.set(p.x, p.y, p.z);
+              }
+              if (showGhostNow && threeCtx.ghostMeshes && threeCtx.ghostMeshes[i]) {
+                const go = residualOrigin(i);
+                threeCtx.ghostMeshes[i].position.set(go.x, go.y, go.z);
+              }
+              if (threeCtx.anomalyRings[i]) {
+                const isAnom = state.anomalyMode && state.anomalyFlags[i];
+                threeCtx.anomalyRings[i].visible = isAnom;
+                if (isAnom) {
+                  threeCtx.anomalyRings[i].position.set(p.x, p.y, p.z);
+                  const s = 1 + 0.22 * Math.sin(elapsed * 7 + i);
+                  threeCtx.anomalyRings[i].scale.set(s, s, s);
+                }
+              }
+              if (showRes && lineAttr) {
+                const orig = residualOrigin(i);
+                lineAttr.setXYZ(i * 2, orig.x, orig.y, orig.z);
+                lineAttr.setXYZ(i * 2 + 1, p.x, p.y, p.z);
+              }
+              if (state.customAxisMode && state.hasValidPCA && cAttr) {
+                const orig = state.centeredPoints[i];
+                const proj = V3.scale(uCustom, V3.dot(orig, uCustom));
+                cAttr.setXYZ(i * 2, orig.x, orig.y, orig.z);
+                cAttr.setXYZ(i * 2 + 1, proj.x, proj.y, proj.z);
+              }
+            }
+
+            if (threeCtx.residualLines) {
+              threeCtx.residualLines.visible = showRes;
+              if (showRes && lineAttr) lineAttr.needsUpdate = true;
+            }
+
+            threeCtx.customAxisGroup.visible = state.customAxisMode && state.hasValidPCA;
+            if (threeCtx.customAxisGroup.visible) {
+              threeCtx.customAxisGroup.quaternion.setFromUnitVectors(
+                new THREE.Vector3(0, 1, 0),
+                new THREE.Vector3(uCustom.x, uCustom.y, uCustom.z)
+              );
+            }
+            if (threeCtx.customProjLines) {
+              threeCtx.customProjLines.visible = state.customAxisMode && state.hasValidPCA;
+              if (threeCtx.customProjLines.visible && cAttr) cAttr.needsUpdate = true;
+            }
+
+            if (activeHighlightIdx >= 0 && activeHighlightIdx < N) {
+              const hp = state.currentPositions[activeHighlightIdx];
+              threeCtx.highlightRing.visible = true;
+              threeCtx.highlightRing.position.set(hp.x, hp.y, hp.z);
+              const s = 1 + 0.25 * Math.sin(elapsed * 9);
+              threeCtx.highlightRing.scale.set(s, s, s);
+              threeCtx.highlightRing.rotation.y += dt * 3;
+            } else {
+              threeCtx.highlightRing.visible = false;
+            }
+
+            const showPC = state.pcScaleAnim > 0.02 && state.hasValidPCA;
+            threeCtx.pcGroup.visible = showPC;
+            if (showPC) {
+              threeCtx.pcGroup.position.set(state.animCentroid.x, state.animCentroid.y, state.animCentroid.z);
+              for (let k = 0; k < 3; k++) {
+                const arrow = threeCtx.pcArrows[k];
+                const len = Math.max(0.85, Math.sqrt(Math.max(0.04, state.eigenvalues[k])) * 2.05) * state.pcScaleAnim;
+                const v = DV[k];
+                arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(v.x, v.y, v.z));
+                arrow.userData.shaft.scale.set(1, len, 1);
+                arrow.userData.head.position.set(0, len, 0);
+                arrow.userData.head.scale.setScalar(state.pcScaleAnim);
+                arrow.userData.negLine.scale.set(1, len * 0.65, 1);
+              }
+
+              const v1 = DV[0], v2 = DV[1], v3 = DV[2];
+              const basisMat4 = new THREE.Matrix4().makeBasis(
+                new THREE.Vector3(v1.x, v1.y, v1.z),
+                new THREE.Vector3(v2.x, v2.y, v2.z),
+                new THREE.Vector3(v3.x, v3.y, v3.z)
+              );
+
+              threeCtx.planeGroup.visible = state.showPlane && planeVisibleForStep() && !state.customAxisMode;
+              if (threeCtx.planeGroup.visible) {
+                const pw = Math.max(3.2, Math.sqrt(Math.max(0.05, state.eigenvalues[0])) * 4.5) * state.pcScaleAnim;
+                const ph = Math.max(2.6, Math.sqrt(Math.max(0.05, state.eigenvalues[1])) * 4.5) * state.pcScaleAnim;
+                threeCtx.planeGroup.scale.set(pw, ph, 1);
+                threeCtx.planeGroup.quaternion.setFromRotationMatrix(basisMat4);
+              }
+
+              threeCtx.ellipsoidGroup.visible = state.showEllipsoid;
+              if (state.showEllipsoid) {
+                const r1 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[0])) * state.pcScaleAnim;
+                const r2 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[1])) * state.pcScaleAnim;
+                const r3 = 2 * Math.sqrt(Math.max(0.02, state.eigenvalues[2])) * state.pcScaleAnim;
+                threeCtx.ellipsoidGroup.scale.set(r1, r2, r3);
+                threeCtx.ellipsoidGroup.quaternion.setFromRotationMatrix(basisMat4);
+              }
+
+              threeCtx.pc1HighlightLine.visible = pc1LineVisibleForStep() && !state.customAxisMode;
+              if (threeCtx.pc1HighlightLine.visible) {
+                const hl = Math.max(3.5, Math.sqrt(Math.max(0.1, state.eigenvalues[0])) * 3.0) * state.pcScaleAnim;
+                threeCtx.pc1HighlightLine.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(v1.x, v1.y, v1.z));
+                threeCtx.pc1HighlightLine.scale.set(1, hl, 1);
+              }
+            }
+
+            renderer.render(scene, camera);
+          } else if (canvas2dCtx) {
+            renderCanvas2DScene(basis, elapsed, activeHighlightIdx);
+          }
+
+          const showPcLabels = state.pcScaleAnim > 0.35 && state.hasValidPCA;
+          placeLabel(labels.x, { x: 6.25, y: 0, z: 0 }, state.showAxes, basis);
+          placeLabel(labels.y, { x: 0, y: 6.25, z: 0 }, state.showAxes, basis);
+          placeLabel(labels.z, { x: 0, y: 0, z: 6.25 }, state.showAxes, basis);
+          placeLabel(labels.mean, V3.add(state.animCentroid, { x: 0, y: 0.55, z: 0 }), N > 0 && (state.step <= 2 || state.step === 7) && !state.customAxisMode, basis);
+          placeLabel(labels.pc1, pcTips[0], showPcLabels, basis);
+          placeLabel(labels.pc2, pcTips[1], showPcLabels, basis);
+          placeLabel(labels.pc3, pcTips[2], showPcLabels, basis);
+          placeLabel(labels.custom, V3.scale(getCustomAxisDir(), 5.65), state.customAxisMode && state.hasValidPCA, basis);
+          if (state.newPoint && state.hasValidPCA) {
+            placeLabel(labels.newpt, newPointDisplayPos(transformNewPoint(state.newPoint)), true, basis);
+          } else {
+            placeLabel(labels.newpt, null, false, basis);
+          }
+        } catch (err) {
+          // Bảo vệ vòng lặp render
+        }
+      }
+
+      // =======================================================================
+      // 8. BIỂU ĐỒ SCREE PLOT & 2D BIPLOT (CHỮ ĐẬM SẮC NÉT)
+      // =======================================================================
+      const screeCanvas = document.getElementById('scree-canvas');
+      const biplotCanvas = document.getElementById('biplot-canvas');
+      let biplotScreenPoints = [];
+
+      function renderScreePlot() {
+        const ctx = screeCanvas.getContext('2d');
+        const pal = getThemePalette();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = screeCanvas.clientWidth || 260;
+        const h = 155;
+        if (w <= 0) return;
+        screeCanvas.width = Math.round(w * dpr);
+        screeCanvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = pal.chartBg;
+        ctx.fillRect(0, 0, w, h);
+
+        const [l1, l2, l3] = state.eigenvalues;
+        const sumL = l1 + l2 + l3;
+        document.getElementById('sum-lambda').textContent = sumL.toFixed(2);
+
+        const pcts = sumL > 1e-10 ? [(l1 / sumL) * 100, (l2 / sumL) * 100, (l3 / sumL) * 100] : [0, 0, 0];
+        const cums = [pcts[0], pcts[0] + pcts[1], 100];
+        const colors = pal.pcCss;
+        const padL = 34, padR = 14, padT = 20, padB = 30;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        ctx.strokeStyle = pal.chartGrid;
+        ctx.fillStyle = pal.chartMuted;
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'right';
+        [0, 50, 100].forEach((val) => {
+          const y = padT + plotH * (1 - val / 100);
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillText(`${val}%`, padL - 4, y + 3);
+        });
+
+        const colW = plotW / 3;
+        const barW = Math.min(38, colW * 0.48);
+        const centers = [];
+
+        for (let i = 0; i < 3; i++) {
+          const cx = padL + colW * (i + 0.5);
+          centers.push(cx);
+          const bh = (pcts[i] / 100) * plotH;
+          const by = padT + plotH - bh;
+
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(cx - barW / 2, by, barW, bh);
+
+          ctx.fillStyle = pal.chartText;
+          ctx.font = 'bold 10.5px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${pcts[i].toFixed(1)}%`, cx, Math.max(12, by - 5));
+
+          ctx.fillStyle = colors[i];
+          ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(`PC${i + 1}`, cx, h - 15);
+          ctx.fillStyle = pal.chartMuted;
+          ctx.font = 'bold 9.5px monospace';
+          ctx.fillText(`λ=${state.eigenvalues[i].toFixed(2)}`, cx, h - 3);
+        }
+
+        if (sumL > 1e-10) {
+          ctx.beginPath();
+          ctx.strokeStyle = pal.cumLine;
+          ctx.lineWidth = 2.2;
+          for (let i = 0; i < 3; i++) {
+            const y = padT + plotH * (1 - cums[i] / 100);
+            if (i === 0) ctx.moveTo(centers[i], y);
+            else ctx.lineTo(centers[i], y);
+          }
+          ctx.stroke();
+
+          for (let i = 0; i < 3; i++) {
+            const y = padT + plotH * (1 - cums[i] / 100);
+            ctx.beginPath();
+            ctx.arc(centers[i], y, 4, 0, Math.PI * 2);
+            ctx.fillStyle = pal.cumLine;
+            ctx.fill();
+            ctx.strokeStyle = pal.isLight ? '#ffffff' : '#0b1120';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+        }
+
+        // Vạch ngưỡng tích lũy & gợi ý số chiều k
+        const thr = state.cumThreshold;
+        const yThr = padT + plotH * (1 - thr / 100);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = pal.isLight ? '#7c3aed' : '#a78bfa';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(padL, yThr);
+        ctx.lineTo(w - padR, yThr);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = pal.isLight ? '#7c3aed' : '#a78bfa';
+        ctx.font = 'bold 9.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${thr}%`, padL + 2, yThr - 3);
+        ctx.restore();
+
+        const kEl = document.getElementById('k-suggest');
+        if (kEl) {
+          if (sumL > 1e-10) {
+            const kSug = cums.findIndex((c) => c >= thr - 1e-9) + 1;
+            kEl.innerHTML = `Giữ <strong>k = ${kSug}</strong> thành phần (k nhỏ nhất có tích lũy ≥ ${thr}%): ` +
+              `giữ ${cums[kSug - 1].toFixed(1)}% phương sai, bỏ ${(100 - cums[kSug - 1]).toFixed(1)}%.`;
+          } else {
+            kEl.textContent = '—';
+          }
+        }
+      }
+
+      function renderBiplot2D() {
+        const ctx = biplotCanvas.getContext('2d');
+        const pal = getThemePalette();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = biplotCanvas.clientWidth || 260;
+        const h = 215;
+        if (w <= 0) return;
+        biplotCanvas.width = Math.round(w * dpr);
+        biplotCanvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = pal.chartBg;
+        ctx.fillRect(0, 0, w, h);
+
+        biplotScreenPoints = [];
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+
+        ctx.strokeStyle = pal.chartAxis;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(10, cy); ctx.lineTo(w - 10, cy);
+        ctx.moveTo(cx, 10); ctx.lineTo(cx, h - 10);
+        ctx.stroke();
+
+        ctx.font = 'bold 11px monospace';
+        ctx.fillStyle = pal.pcCss[0];
+        ctx.textAlign = 'right';
+        ctx.fillText('PC1 →', w - 8, cy - 6);
+        ctx.fillStyle = pal.pcCss[1];
+        ctx.textAlign = 'left';
+        ctx.fillText('↑ PC2', cx + 6, 15);
+
+        if (!state.hasValidPCA || state.pcaScores.length === 0) return;
+
+        let maxAbs = 1.0;
+        for (const sc of state.pcaScores) {
+          maxAbs = Math.max(maxAbs, Math.abs(sc[0]), Math.abs(sc[1]));
+        }
+        const scale = (Math.min(w, h) * 0.41) / maxAbs;
+
+        for (let i = 0; i < state.pcaScores.length; i++) {
+          const px = cx + state.pcaScores[i][0] * scale;
+          const py = cy - state.pcaScores[i][1] * scale;
+          biplotScreenPoints.push({ x: px, y: py, idx: i });
+
+          const isAnom = state.anomalyMode && state.anomalyFlags[i];
+          const isSel = (i === state.selectedIdx || i === state.hoveredIdx);
+
+          ctx.beginPath();
+          ctx.arc(px, py, isSel ? 5.4 : (isAnom ? 4.5 : 3.4), 0, Math.PI * 2);
+          ctx.fillStyle = state.pointColors[i] ? state.pointColors[i].css : '#1d4ed8';
+          ctx.fill();
+
+          if (isAnom) {
+            ctx.beginPath();
+            ctx.arc(px, py, 7.2, 0, Math.PI * 2);
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          }
+          if (isSel) {
+            ctx.beginPath();
+            ctx.arc(px, py, 8.8, 0, Math.PI * 2);
+            ctx.strokeStyle = pal.isLight ? '#1d4ed8' : '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+
+        const v1 = state.eigenvectors[0];
+        const v2 = state.eigenvectors[1];
+        // Loading = vⱼ·√λⱼ (tương quan giữa biến gốc và PC khi đã Z-score)
+        const sq1 = Math.sqrt(Math.max(0, state.eigenvalues[0]));
+        const sq2 = Math.sqrt(Math.max(0, state.eigenvalues[1]));
+        const loadings = [
+          { name: 'X', x: v1.x * sq1, y: v2.x * sq2, col: '#dc2626' },
+          { name: 'Y', x: v1.y * sq1, y: v2.y * sq2, col: '#15803d' },
+          { name: 'Z', x: v1.z * sq1, y: v2.z * sq2, col: '#1d4ed8' }
+        ];
+        const maxLoad = Math.max(1e-9, ...loadings.map((l) => Math.hypot(l.x, l.y)));
+        const arrowLen = (Math.min(w, h) * 0.34) / maxLoad;
+
+        if (state.newPoint) {
+          const tp = transformNewPoint(state.newPoint);
+          const nxp = clamp(cx + tp.z[0] * scale, 8, w - 8);
+          const nyp = clamp(cy - tp.z[1] * scale, 8, h - 8);
+          ctx.save();
+          ctx.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr = k % 2 === 0 ? 8 : 3.5;
+            const aa = -Math.PI / 2 + (k * Math.PI) / 5;
+            const px = nxp + rr * Math.cos(aa), py = nyp + rr * Math.sin(aa);
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fillStyle = '#7c3aed';
+          ctx.fill();
+          ctx.strokeStyle = pal.chartBg;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const ld of loadings) {
+          const ex = cx + ld.x * arrowLen;
+          const ey = cy - ld.y * arrowLen;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(ex, ey);
+          ctx.strokeStyle = ld.col;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+
+          const ang = Math.atan2(ey - cy, ex - cx);
+          ctx.beginPath();
+          ctx.moveTo(ex, ey);
+          ctx.lineTo(ex - 7 * Math.cos(ang - 0.45), ey - 7 * Math.sin(ang - 0.45));
+          ctx.lineTo(ex - 7 * Math.cos(ang + 0.45), ey - 7 * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fillStyle = ld.col;
+          ctx.fill();
+
+          ctx.font = 'bold 12px monospace';
+          ctx.textAlign = 'center';
+          const lx = ex + Math.cos(ang) * 12;
+          const ly = ey + Math.sin(ang) * 12 + 4;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = pal.chartBg;
+          ctx.strokeText(ld.name, lx, ly);
+          ctx.fillStyle = ld.col;
+          ctx.fillText(ld.name, lx, ly);
+          ctx.restore();
+        }
+      }
+
+      function renderRightCharts() {
+        renderScreePlot();
+        renderBiplot2D();
+      }
+
+      biplotCanvas.addEventListener('mousemove', (e) => {
+        const rect = biplotCanvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        let best = -1, bestD = 12;
+        for (const pt of biplotScreenPoints) {
+          const d = Math.hypot(pt.x - mx, pt.y - my);
+          if (d < bestD) { bestD = d; best = pt.idx; }
+        }
+        if (state.hoveredIdx !== best) {
+          state.hoveredIdx = best;
+          renderBiplot2D();
+          if (best >= 0) updateInspectorUI(best);
+        }
+      });
+
+      biplotCanvas.addEventListener('mouseleave', () => {
+        state.hoveredIdx = -1;
+        renderBiplot2D();
+        if (state.selectedIdx >= 0) updateInspectorUI(state.selectedIdx);
+      });
+
+      biplotCanvas.addEventListener('click', () => {
+        if (state.hoveredIdx >= 0) selectPointForInspector(state.hoveredIdx);
+      });
+
+      // =======================================================================
+      // 9. CẬP NHẬT GIAO DIỆN TOÁN HỌC, LAB, INSPECTOR & XUẤT DỮ LIỆU
+      // =======================================================================
+      function showToast(msg, type = 'info') {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-8px)';
+          setTimeout(() => el.remove(), 260);
+        }, 2300);
+      }
+
+      function selectPointForInspector(idx) {
+        state.selectedIdx = idx;
+        updateInspectorUI(idx);
+        renderBiplot2D();
+        showToast(`Đã chọn Điểm #${idx + 1} để kiểm tra`, 'info');
+      }
+
+      function updateInspectorUI(idx) {
+        const emptyEl = document.getElementById('insp-empty');
+        const contentEl = document.getElementById('insp-content');
+        if (idx < 0 || idx >= state.rawPoints.length) {
+          document.getElementById('insp-id').textContent = 'Chưa chọn';
+          emptyEl.classList.remove('hidden');
+          contentEl.classList.add('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+
+        const raw = state.rawPoints[idx];
+        const sc = state.pcaScores[idx] || [0, 0, 0];
+        const e2 = state.pointErrors2D[idx] || 0;
+        const e1 = state.pointErrors1D[idx] || 0;
+        const isAnom = state.anomalyMode && state.anomalyFlags[idx];
+
+        document.getElementById('insp-id').textContent = `Điểm #${idx + 1}`;
+        document.getElementById('insp-raw').textContent = `(${raw.x.toFixed(2)}, ${raw.y.toFixed(2)}, ${raw.z.toFixed(2)})`;
+        document.getElementById('insp-pca').textContent = `(${sc[0].toFixed(2)}, ${sc[1].toFixed(2)}, ${sc[2].toFixed(2)})`;
+        document.getElementById('insp-err').textContent = `${e2.toFixed(3)} / ${e1.toFixed(3)}`;
+        document.getElementById('insp-recon-lbl').textContent = `Tái tạo x̂ (k=${state.reconK}):`;
+        if (state.hasValidPCA) {
+          const xr = reconRaw(idx, state.reconK);
+          document.getElementById('insp-recon').textContent = `(${xr.x.toFixed(2)}, ${xr.y.toFixed(2)}, ${xr.z.toFixed(2)})`;
+        } else {
+          document.getElementById('insp-recon').textContent = '—';
+        }
+
+        let groupName = 'Dữ liệu thường';
+        if (state.preset === 'iris') groupName = CLUSTER_NAMES.iris[state.clusterIds[idx] % 3];
+        else if (state.preset === 'clusters') groupName = CLUSTER_NAMES.default[state.clusterIds[idx] % 3];
+        document.getElementById('insp-status').textContent = isAnom ? `⚠ BẤT THƯỜNG (${groupName})` : groupName;
+        document.getElementById('insp-status').style.color = isAnom ? 'var(--danger)' : 'var(--pc1)';
+      }
+
+      function computeEmpiricalMSE(dim, projRatio) {
+        const N = state.rawPoints.length;
+        if (N < 2 || !state.hasValidPCA) return 0;
+        let sumSq = 0;
+        for (let i = 0; i < N; i++) {
+          const orig = state.centeredPoints[i];
+          let target;
+          if (dim === 2) target = V3.lerp(orig, state.proj2DPoints[i], projRatio);
+          else if (dim === 1) target = V3.lerp(orig, state.proj1DPoints[i], projRatio);
+          else target = orig;
+          sumSq += V3.lenSq(V3.sub(orig, target));
+        }
+        return sumSq / N;
+      }
+
+      function updateLabUI() {
+        const N = state.rawPoints.length;
+        const [l1, l2, l3] = state.eigenvalues;
+        const sumL = l1 + l2 + l3;
+
+        if (state.hasValidPCA && sumL > 1e-10) {
+          const u = getCustomAxisDir();
+          let sumProjSq = 0;
+          let sumErrSq = 0;
+          for (let i = 0; i < N; i++) {
+            const p = state.centeredPoints[i];
+            const s = V3.dot(p, u);
+            sumProjSq += s * s;
+            sumErrSq += V3.lenSq(V3.sub(p, V3.scale(u, s)));
+          }
+          const varUser = sumProjSq / N;
+          const pctUser = (varUser / sumL) * 100;
+          const pctOpt = (l1 / sumL) * 100;
+          const mseUser = sumErrSq / N;
+          const mseOpt = computeEmpiricalMSE(1, 1.0);
+          const eff = clamp((varUser / Math.max(1e-8, l1)) * 100, 0, 100);
+
+          document.getElementById('lab-var-user').textContent = `${pctUser.toFixed(1)}%`;
+          document.getElementById('lab-var-opt').textContent = `${pctOpt.toFixed(1)}%`;
+          document.getElementById('lab-mse-user').textContent = mseUser.toFixed(3);
+          document.getElementById('lab-mse-opt').textContent = mseOpt.toFixed(3);
+          document.getElementById('lab-eff-lbl').textContent = `${eff.toFixed(1)}%`;
+          document.getElementById('lab-eff-bar').style.width = `${eff}%`;
+        }
+
+        const errs = state.anomalyK === 2 ? state.pointErrors2D : state.pointErrors1D;
+        let anomCount = 0;
+        let maxErr = 0;
+        for (let i = 0; i < N; i++) {
+          if (errs[i] > maxErr) maxErr = errs[i];
+          if (state.anomalyFlags[i]) anomCount++;
+        }
+        document.getElementById('anom-count').textContent = anomCount;
+        document.getElementById('anom-pct').textContent = N > 0 ? `${((anomCount / N) * 100).toFixed(1)}%` : '0.0%';
+        document.getElementById('anom-max').textContent = maxErr.toFixed(2);
+        const thrEl = document.getElementById('thresh-abs');
+        if (thrEl) {
+          thrEl.innerHTML = state.hasValidPCA
+            ? `eᵢ &gt; τ·RMS = ${state.anomalyThreshold.toFixed(1)} × ${anomalyRMS().toFixed(3)} = <strong>${anomalyAbsThreshold().toFixed(3)}</strong> ` +
+              `(RMS = √(${state.anomalyK === 2 ? 'λ₃' : 'λ₂+λ₃'}), tính lại theo dữ liệu và Z-score)`
+            : 'Điểm bất thường khi eᵢ &gt; τ·RMS, với RMS = √(Σ λ bị bỏ).';
+        }
+      }
+
+      function updateMathUI() {
+        const N = state.rawPoints.length;
+        document.getElementById('metric-n').textContent = N;
+        document.getElementById('math-warning').classList.toggle('show', !state.hasValidPCA);
+
+        const [l1, l2, l3] = state.eigenvalues;
+        const sumL = l1 + l2 + l3;
+        const p2 = sumL > 1e-10 ? (l2 / sumL) * 100 : 0;
+        const p3 = sumL > 1e-10 ? (l3 / sumL) * 100 : 0;
+
+        let retained = state.hasValidPCA ? 100 : 0;
+        let mse = 0;
+        const t = state.projAmount;
+        if (state.hasValidPCA) {
+          // Điểm nội suy q = p − t·r  ⇒  phương sai còn lại theo phương bị bỏ = (1−t)²·λ
+          const lost = 1 - (1 - t) * (1 - t);
+          if (state.step === 5) {
+            retained = 100 - p3 * lost;
+            mse = computeEmpiricalMSE(2, t);
+          } else if (state.step === 6) {
+            retained = 100 - (p2 + p3) * lost;
+            mse = computeEmpiricalMSE(1, t);
+          } else if (state.step === 7) {
+            retained = state.reconK === 2 ? 100 - p3 : 100 - p2 - p3;
+            mse = computeReconMSERaw(state.reconK);
+          }
+        }
+        document.getElementById('metric-retained').textContent = `${retained.toFixed(1)}%`;
+        document.getElementById('metric-mse').textContent = mse.toFixed(3);
+
+        // Kiểm chứng định lý (cả MSE và Σ đều dùng 1/N nên khớp chính xác tuyệt đối)
+        const mse2 = computeEmpiricalMSE(2, 1.0);
+        const mse1 = computeEmpiricalMSE(1, 1.0);
+        document.getElementById('ver-2d').textContent = `${mse2.toFixed(3)} = λ₃ (${l3.toFixed(3)})`;
+        document.getElementById('ver-1d').textContent = `${mse1.toFixed(3)} = λ₂+λ₃ (${(l2 + l3).toFixed(3)})`;
+
+        document.getElementById('cov-title').textContent = state.zScore
+          ? 'Ma trận tương quan (Correlation 3×3)'
+          : 'Ma trận hiệp phương sai (Σ 3×3)';
+        const covEl = document.getElementById('cov-grid');
+        covEl.innerHTML = '';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const cell = document.createElement('div');
+            cell.className = r === c ? 'cov-cell diag' : 'cov-cell';
+            cell.textContent = state.covMatrix[r][c].toFixed(2);
+            covEl.appendChild(cell);
+          }
+        }
+
+        const fmtV = (v) => `[ ${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)} ]`;
+        document.getElementById('vec-mean').textContent = fmtV(state.mean);
+        document.getElementById('vec-std').textContent = fmtV(state.std);
+        document.getElementById('vec-1').textContent = fmtV(state.eigenvectors[0]);
+        document.getElementById('vec-2').textContent = fmtV(state.eigenvectors[1]);
+        document.getElementById('vec-3').textContent = fmtV(state.eigenvectors[2]);
+
+        updateLabUI();
+        renderRightCharts();
+        updateNewPointUI();
+        if (state.selectedIdx >= 0) updateInspectorUI(state.selectedIdx);
+      }
+
+      function updateNewPointUI() {
+        const el = document.getElementById('new-result');
+        if (!el) return;
+        if (!state.newPoint) { el.textContent = ''; return; }
+        if (!state.hasValidPCA) { el.textContent = 'Cần ít nhất 2 điểm dữ liệu để có mô hình PCA.'; return; }
+        const tp = transformNewPoint(state.newPoint);
+        const f = (v) => v.toFixed(3);
+        const fv = (v) => `(${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)})`;
+        let txt = `x mới  = ${fv(tp.raw)}\n` +
+          `z = Vᵀ${state.zScore ? '((x−μ)/σ)' : '(x−μ)'}\n` +
+          `  = (${f(tp.z[0])}, ${f(tp.z[1])}, ${f(tp.z[2])})\n` +
+          `x̂ (k=2) = ${fv(tp.recon2)}\n` +
+          `x̂ (k=1) = ${fv(tp.recon1)}\n` +
+          `e (2D) / e (1D) = ${f(tp.err2)} / ${f(tp.err1)}`;
+        if (state.anomalyMode) {
+          const e = state.anomalyK === 2 ? tp.err2 : tp.err1;
+          const thr = anomalyAbsThreshold();
+          txt += `\n→ ${e > thr ? '⚠ BẤT THƯỜNG' : 'Bình thường'} (ngưỡng = ${state.anomalyThreshold.toFixed(1)} × ${anomalyRMS().toFixed(3)} = ${thr.toFixed(3)}, k = ${state.anomalyK})`;
+        }
+        el.textContent = txt;
+      }
+
+      function renderManualPointsList() {
+        const listEl = document.getElementById('points-list');
+        document.getElementById('manual-count').textContent = state.rawPoints.length;
+        listEl.innerHTML = '';
+
+        if (state.rawPoints.length === 0) {
+          listEl.innerHTML = '<div style="padding:12px;text-align:center;color:var(--text-muted);font-size:11.5px;font-weight:600;">Chưa có điểm nào.</div>';
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        state.rawPoints.forEach((p, idx) => {
+          const row = document.createElement('div');
+          row.className = idx === state.selectedIdx ? 'point-item selected' : 'point-item';
+          row.innerHTML = `
+            <span class="point-idx">#${idx + 1}</span>
+            <span class="point-coords">${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}</span>
+            <button class="point-del" title="Xóa điểm này">×</button>
+          `;
+          row.addEventListener('mouseenter', () => { state.hoveredIdx = idx; renderBiplot2D(); });
+          row.addEventListener('mouseleave', () => { state.hoveredIdx = -1; renderBiplot2D(); });
+          row.addEventListener('click', () => selectPointForInspector(idx));
+          row.querySelector('.point-del').addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.rawPoints.splice(idx, 1);
+            state.clusterIds.splice(idx, 1);
+            state.hoveredIdx = -1;
+            if (state.selectedIdx === idx) state.selectedIdx = -1;
+            syncAfterDataChange(false);
+          });
+          frag.appendChild(row);
+        });
+        listEl.appendChild(frag);
+      }
+
+      function syncAfterDataChange(preservePositions) {
+        computePCA();
+        const targets = getTargetPoints();
+        if (!preservePositions || state.currentPositions.length !== targets.length) {
+          state.currentPositions = targets.map((p) => V3.clone(p));
+        }
+        state.animCentroid = V3.clone(centroidTarget());
+        if (rendererMode === 'webgl') rebuildThreeMeshes();
+        updateMathUI();
+        renderManualPointsList();
+      }
+
+      function setStep(s) {
+        state.step = clamp(s, 1, 7);
+        const meta = STEP_META[state.step];
+        document.getElementById('info-step-badge').textContent = `Bước ${state.step} / 7`;
+        document.getElementById('info-step-tag').textContent = meta.tag;
+        document.getElementById('info-step-title').textContent = meta.title;
+        let desc = meta.desc;
+        if (state.step === 7 && state.zScore) {
+          desc += ' Đang bật Z-score: trục PC bị ẩn ở bước này vì sau khi nhân lại σ, các trục không còn vuông góc trong đơn vị gốc.';
+        }
+        document.getElementById('info-step-desc').textContent = desc;
+        document.getElementById('info-step-formula').textContent = meta.formula || '';
+
+        document.querySelectorAll('.step-pill').forEach((btn) => {
+          const on = Number(btn.dataset.step) === state.step;
+          btn.classList.toggle('active', on);
+        });
+
+        document.getElementById('btn-prev').disabled = state.step === 1;
+        document.getElementById('btn-next').disabled = state.step === 7;
+
+        const projWrap = document.getElementById('proj-slider-wrap');
+        if (state.step >= 4) {
+          projWrap.classList.add('visible');
+          state.projAmount = 1.0;
+          document.getElementById('slider-proj').value = 100;
+          document.getElementById('lbl-proj').textContent = '100%';
+          document.getElementById('lbl-proj-title').textContent =
+            state.step === 4 ? 'Mức độ xoay:' : (state.step === 7 ? 'Mức độ tái tạo:' : 'Mức độ chiếu:');
+        } else {
+          projWrap.classList.remove('visible');
+        }
+        document.getElementById('recon-k-wrap').classList.toggle('hidden', state.step !== 7);
+        updateMathUI();
+        // Cuộn ngang thanh bước để nút đang chọn luôn nằm trong tầm nhìn (sau khi bố cục ổn định)
+        requestAnimationFrame(() => {
+          const box = document.getElementById('step-pills');
+          const act = box && box.querySelector('.step-pill.active');
+          if (!act) return;
+          const l = act.offsetLeft - box.offsetLeft, r = l + act.offsetWidth;
+          if (l < box.scrollLeft) box.scrollLeft = l - 4;
+          else if (r > box.scrollLeft + box.clientWidth) box.scrollLeft = r - box.clientWidth + 4;
+        });
+      }
+
+      function stopAutoPlay() {
+        state.autoPlay = false;
+        if (state.autoPlayTimer) {
+          clearInterval(state.autoPlayTimer);
+          state.autoPlayTimer = null;
+        }
+        const btn = document.getElementById('btn-autoplay');
+        btn.textContent = '▶ Tự động';
+        btn.classList.remove('btn-active');
+      }
+
+      // ---- XUẤT DỮ LIỆU PCA ----
+      function buildExportData() {
+        const dim = Number(document.querySelector('input[name="exp-dim"]:checked').value);
+        const incOrig = document.getElementById('exp-orig').checked;
+        const incErr = document.getElementById('exp-err').checked;
+        const incMeta = document.getElementById('exp-meta').checked;
+        const incRecon = document.getElementById('exp-recon').checked;
+
+        const headers = ['ID'];
+        if (incOrig) headers.push('X', 'Y', 'Z');
+        headers.push('PC1');
+        if (dim >= 2) headers.push('PC2');
+        if (dim === 3) headers.push('PC3');
+        if (incErr) headers.push('Reconstruction_Error');
+        if (incRecon) headers.push('X_hat', 'Y_hat', 'Z_hat');
+
+        const rows = [];
+        const N = state.rawPoints.length;
+        let sumSq = 0;
+
+        for (let i = 0; i < N; i++) {
+          const raw = state.rawPoints[i];
+          const sc = state.pcaScores[i] || [0, 0, 0];
+          let err = 0;
+          if (state.hasValidPCA) {
+            if (dim === 2) err = state.pointErrors2D[i];
+            else if (dim === 1) err = state.pointErrors1D[i];
+          }
+          sumSq += err * err;
+
+          const arr = [i + 1];
+          const obj = { id: i + 1 };
+          if (incOrig) {
+            arr.push(raw.x.toFixed(4), raw.y.toFixed(4), raw.z.toFixed(4));
+            obj.x = Number(raw.x.toFixed(4));
+            obj.y = Number(raw.y.toFixed(4));
+            obj.z = Number(raw.z.toFixed(4));
+          }
+          arr.push(sc[0].toFixed(4));
+          obj.pc1 = Number(sc[0].toFixed(4));
+          if (dim >= 2) { arr.push(sc[1].toFixed(4)); obj.pc2 = Number(sc[1].toFixed(4)); }
+          if (dim === 3) { arr.push(sc[2].toFixed(4)); obj.pc3 = Number(sc[2].toFixed(4)); }
+          if (incErr) { arr.push(err.toFixed(4)); obj.reconstruction_error = Number(err.toFixed(4)); }
+          if (incRecon) {
+            const xr = (state.hasValidPCA && dim < 3) ? reconRaw(i, dim) : raw;
+            arr.push(xr.x.toFixed(4), xr.y.toFixed(4), xr.z.toFixed(4));
+            obj.x_hat = Number(xr.x.toFixed(4));
+            obj.y_hat = Number(xr.y.toFixed(4));
+            obj.z_hat = Number(xr.z.toFixed(4));
+          }
+          rows.push({ arr, obj });
+        }
+
+        const [l1, l2, l3] = state.eigenvalues;
+        const total = l1 + l2 + l3;
+        let retained = 0;
+        if (total > 1e-10) {
+          if (dim === 3) retained = 100;
+          else if (dim === 2) retained = ((l1 + l2) / total) * 100;
+          else retained = (l1 / total) * 100;
+        }
+        const mse = N > 0 ? sumSq / N : 0;
+        return { dim, incOrig, incErr, incMeta, headers, rows, retained, mse };
+      }
+
+      function refreshExportPreview() {
+        const data = buildExportData();
+        document.getElementById('exp-n').textContent = data.rows.length;
+        document.getElementById('exp-dim-lbl').textContent = `${data.dim}D`;
+        document.getElementById('exp-var').textContent = `${data.retained.toFixed(1)}%`;
+        document.getElementById('exp-mse').textContent = data.mse.toFixed(4);
+
+        document.getElementById('exp-head').innerHTML =
+          `<tr>${data.headers.map((h) => `<th>${h}</th>`).join('')}</tr>`;
+        document.getElementById('exp-body').innerHTML = data.rows.slice(0, 10)
+          .map((r) => `<tr>${r.arr.map((v) => `<td>${v}</td>`).join('')}</tr>`)
+          .join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:12px;">Không có dữ liệu</td></tr>';
+      }
+
+      function makeCSVString() {
+        const data = buildExportData();
+        const lines = [];
+        if (data.incMeta && state.hasValidPCA) {
+          lines.push(`# PCA Model: Dim=${data.dim}D, ZScore=${state.zScore}, RetainedVariance=${data.retained.toFixed(2)}%, MSE=${data.mse.toFixed(6)}`);
+          lines.push(`# Mean: [${state.mean.x.toFixed(4)}, ${state.mean.y.toFixed(4)}, ${state.mean.z.toFixed(4)}]`);
+          lines.push(`# Std: [${state.std.x.toFixed(4)}, ${state.std.y.toFixed(4)}, ${state.std.z.toFixed(4)}]${state.zScore ? '' : ' (không dùng vì Z-score tắt)'}`);
+          lines.push(`# Eigenvalues: [${state.eigenvalues.map((v) => v.toFixed(4)).join(', ')}]`);
+          state.eigenvectors.forEach((v, k) => lines.push(`# v${k + 1} (PC${k + 1}): [${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)}]`));
+          lines.push('# Covariance: 1/N (sklearn explained_variance_ dùng 1/(N-1); tỷ lệ % không đổi)');
+          lines.push(`# Reconstruction_Error tính trong không gian ${state.zScore ? 'đã Z-score' : 'đơn vị gốc'}`);
+        }
+        lines.push(data.headers.join(','));
+        data.rows.forEach((r) => lines.push(r.arr.join(',')));
+        return lines.join('\n');
+      }
+
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function parseBulkCoordinates(rawText) {
+        const lines = rawText.split(/\r?\n/);
+        const out = [];
+        for (const line of lines) {
+          const clean = line.trim();
+          if (!clean || clean.startsWith('#')) continue;
+          const nums = clean.split(/[\s,;]+/).map(Number);
+          if (nums.length >= 3 && nums.slice(0, 3).every((n) => Number.isFinite(n))) {
+            out.push({ x: nums[0], y: nums[1], z: nums[2] });
+          }
+        }
+        return out;
+      }
+
+      // =======================================================================
+      // 10. GẮN SỰ KIỆN GIAO DIỆN & KHỞI CHẠY
+      // =======================================================================
+      function bindUIEvents() {
+        const leftPanel = document.getElementById('left-panel');
+        const rightPanel = document.getElementById('right-panel');
+
+        if (window.innerWidth < 1120) {
+          leftPanel.classList.add('collapsed');
+          rightPanel.classList.add('collapsed');
+        }
+
+        document.getElementById('btn-toggle-left').addEventListener('click', () => {
+          leftPanel.classList.toggle('collapsed');
+          if (window.innerWidth < 1120 && !leftPanel.classList.contains('collapsed')) rightPanel.classList.add('collapsed');
+          setTimeout(resizeViewport, 240);
+        });
+        document.getElementById('btn-close-left').addEventListener('click', () => {
+          leftPanel.classList.add('collapsed');
+          setTimeout(resizeViewport, 240);
+        });
+        document.getElementById('btn-toggle-right').addEventListener('click', () => {
+          rightPanel.classList.toggle('collapsed');
+          if (window.innerWidth < 1120 && !rightPanel.classList.contains('collapsed')) leftPanel.classList.add('collapsed');
+          setTimeout(resizeViewport, 240);
+        });
+        document.getElementById('btn-close-right').addEventListener('click', () => {
+          rightPanel.classList.add('collapsed');
+          setTimeout(resizeViewport, 240);
+        });
+
+        // Chuyển 3 Tab trái
+        const leftTabs = [
+          { btn: 'tab-btn-data', pane: 'tab-data' },
+          { btn: 'tab-btn-lab', pane: 'tab-lab' },
+          { btn: 'tab-btn-manual', pane: 'tab-manual' }
+        ];
+        leftTabs.forEach((t) => {
+          document.getElementById(t.btn).addEventListener('click', () => {
+            leftTabs.forEach((o) => {
+              document.getElementById(o.btn).classList.toggle('active', o.btn === t.btn);
+              document.getElementById(o.pane).classList.toggle('hidden', o.pane !== t.pane);
+            });
+            if (t.pane === 'tab-manual') renderManualPointsList();
+          });
+        });
+
+        // Chuyển 2 Tab phải
+        const rightTabs = [
+          { btn: 'tab-btn-charts', pane: 'tab-charts' },
+          { btn: 'tab-btn-math', pane: 'tab-math' }
+        ];
+        rightTabs.forEach((t) => {
+          document.getElementById(t.btn).addEventListener('click', () => {
+            rightTabs.forEach((o) => {
+              document.getElementById(o.btn).classList.toggle('active', o.btn === t.btn);
+              document.getElementById(o.pane).classList.toggle('hidden', o.pane !== t.pane);
+            });
+            if (t.pane === 'tab-charts') setTimeout(renderRightCharts, 20);
+          });
+        });
+
+        // Bộ dữ liệu mẫu
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.preset = btn.dataset.preset;
+            generatePresetDataset();
+          });
+        });
+
+        // Chuẩn hóa Z-score & Phóng đại trục X
+        document.getElementById('chk-zscore').addEventListener('change', (e) => {
+          state.zScore = e.target.checked;
+          document.getElementById('hud-zscore').classList.toggle('hidden', !state.zScore);
+          const note = document.getElementById('zscore-note');
+          if (state.zScore) {
+            note.className = 'note-box amber';
+            note.innerHTML = 'Đang bật <strong>Z-score</strong>: PCA tính trên <strong>Ma trận tương quan</strong> — mọi trục đều có phương sai = 1, loại bỏ thiên lệch đơn vị đo.';
+          } else {
+            note.className = 'note-box';
+            note.innerHTML = 'Đang tắt: PCA tính trên <strong>Ma trận hiệp phương sai</strong> (nhạy với đơn vị đo). Bật lên để chuyển sang <strong>Ma trận tương quan</strong>.';
+          }
+          syncAfterDataChange(true);
+        });
+
+        document.getElementById('btn-scale-x').addEventListener('click', () => {
+          if (state.rawPoints.length === 0) return;
+          for (const p of state.rawPoints) p.x *= 3;
+          syncAfterDataChange(true);
+          showToast('Đã phóng đại trục X lên 3 lần! Hãy thử bật/tắt Z-score để xem khác biệt.', 'info');
+        });
+
+        document.getElementById('slider-count').addEventListener('input', (e) => {
+          state.pointCount = Number(e.target.value);
+          document.getElementById('lbl-count').textContent = state.pointCount;
+          generatePresetDataset();
+        });
+
+        document.getElementById('slider-noise').addEventListener('input', (e) => {
+          state.noise = Number(e.target.value);
+          document.getElementById('lbl-noise').textContent = state.noise.toFixed(2);
+          generatePresetDataset();
+        });
+
+        document.getElementById('btn-regenerate').addEventListener('click', generatePresetDataset);
+
+        document.getElementById('chk-axes').addEventListener('change', (e) => { state.showAxes = e.target.checked; });
+        document.getElementById('chk-plane').addEventListener('change', (e) => { state.showPlane = e.target.checked; });
+        document.getElementById('chk-ellipsoid').addEventListener('change', (e) => { state.showEllipsoid = e.target.checked; });
+        document.getElementById('chk-residuals').addEventListener('change', (e) => { state.showResiduals = e.target.checked; });
+        document.getElementById('chk-ghost').addEventListener('change', (e) => { state.showGhost = e.target.checked; });
+        document.getElementById('chk-clusters').addEventListener('change', (e) => {
+          state.showClusterColors = e.target.checked;
+          computePointColors();
+          updateThreePointColors();
+          renderBiplot2D();
+        });
+
+        // Phòng thí nghiệm 1: Tự xoay trục tìm PC1
+        document.getElementById('chk-custom-axis').addEventListener('change', (e) => {
+          state.customAxisMode = e.target.checked;
+          document.getElementById('hud-lab').classList.toggle('hidden', !state.customAxisMode);
+          document.getElementById('legend-custom').classList.toggle('hidden', !state.customAxisMode);
+          updateLabUI();
+        });
+
+        document.getElementById('slider-azim').addEventListener('input', (e) => {
+          state.customSnapAnim = null;
+          state.customAzim = Number(e.target.value);
+          document.getElementById('lbl-azim').textContent = `${state.customAzim}°`;
+          updateLabUI();
+        });
+
+        document.getElementById('slider-elev').addEventListener('input', (e) => {
+          state.customSnapAnim = null;
+          state.customElev = Number(e.target.value);
+          document.getElementById('lbl-elev').textContent = `${state.customElev}°`;
+          updateLabUI();
+        });
+
+        document.getElementById('btn-snap-pc1').addEventListener('click', () => {
+          if (!state.hasValidPCA) return;
+          if (!state.customAxisMode) {
+            state.customAxisMode = true;
+            document.getElementById('chk-custom-axis').checked = true;
+            document.getElementById('hud-lab').classList.remove('hidden');
+            document.getElementById('legend-custom').classList.remove('hidden');
+          }
+          const v1 = state.eigenvectors[0];
+          let targetAz = (Math.atan2(v1.z, v1.x) * 180) / Math.PI;
+          if (targetAz < 0) targetAz += 360;
+          const targetEl = (Math.asin(clamp(v1.y, -1, 1)) * 180) / Math.PI;
+          state.customSnapAnim = {
+            startAz: state.customAzim,
+            endAz: targetAz,
+            startEl: state.customElev,
+            endEl: targetEl,
+            t: 0
+          };
+          showToast('Đang khớp trục thử nghiệm vào hướng tối ưu PC1!', 'success');
+        });
+
+        // Phòng thí nghiệm 2: Phát hiện bất thường
+        document.getElementById('chk-anomaly').addEventListener('change', (e) => {
+          state.anomalyMode = e.target.checked;
+          document.getElementById('legend-anom').classList.toggle('hidden', !state.anomalyMode);
+          computeAnomalyFlags();
+          computePointColors();
+          updateThreePointColors();
+          updateLabUI();
+          renderBiplot2D();
+        });
+
+        document.querySelectorAll('input[name="anom-k"]').forEach((r) => {
+          r.addEventListener('change', (e) => {
+            state.anomalyK = Number(e.target.value);
+            computeAnomalyFlags();
+            computePointColors();
+            updateThreePointColors();
+            updateLabUI();
+            renderBiplot2D();
+          });
+        });
+
+        document.getElementById('slider-thresh').addEventListener('input', (e) => {
+          state.anomalyThreshold = Number(e.target.value);
+          document.getElementById('lbl-thresh').textContent = `${state.anomalyThreshold.toFixed(1)} ×`;
+          computeAnomalyFlags();
+          computePointColors();
+          updateThreePointColors();
+          updateLabUI();
+          renderBiplot2D();
+        });
+
+        document.getElementById('btn-inject-anomalies').addEventListener('click', () => {
+          const v3 = state.eigenvectors[2];
+          const v1 = state.eigenvectors[0];
+          const v2 = state.eigenvectors[1];
+          for (let k = 0; k < 3; k++) {
+            const sign = k % 2 === 0 ? 1 : -1;
+            const offset = V3.add(
+              V3.scale(v3, sign * (2.8 + Math.random() * 1.3)),
+              V3.add(V3.scale(v1, (Math.random() - 0.5) * 3), V3.scale(v2, (Math.random() - 0.5) * 2))
+            );
+            state.rawPoints.push(V3.add(state.mean, unstandardize(offset)));
+            state.clusterIds.push(0);
+          }
+          if (!state.anomalyMode) {
+            state.anomalyMode = true;
+            document.getElementById('chk-anomaly').checked = true;
+            document.getElementById('legend-anom').classList.remove('hidden');
+          }
+          syncAfterDataChange(false);
+          showToast('Đã tiêm 3 điểm bất thường ngoài mặt phẳng!', 'success');
+        });
+
+        // Nhập điểm thủ công
+        document.getElementById('btn-add-point').addEventListener('click', () => {
+          const x = parseFloat(document.getElementById('in-x').value);
+          const y = parseFloat(document.getElementById('in-y').value);
+          const z = parseFloat(document.getElementById('in-z').value);
+          if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+            showToast('Vui lòng nhập đủ tọa độ số hợp lệ cho X, Y, Z.', 'error');
+            return;
+          }
+          state.rawPoints.push({ x, y, z });
+          state.clusterIds.push(0);
+          state.highlightIdx = state.rawPoints.length - 1;
+          state.highlightTimer = 3.0;
+          syncAfterDataChange(false);
+          showToast(`Đã thêm điểm (${x}, ${y}, ${z})`, 'success');
+        });
+
+        document.getElementById('btn-apply-bulk').addEventListener('click', () => {
+          const pts = parseBulkCoordinates(document.getElementById('in-bulk').value);
+          if (pts.length === 0) {
+            showToast('Không tìm thấy dòng tọa độ hợp lệ (ví dụ: 1.2, -0.5, 3.0)', 'error');
+            return;
+          }
+          const mode = document.querySelector('input[name="bulk-mode"]:checked').value;
+          if (mode === 'replace') {
+            state.rawPoints = pts;
+            state.clusterIds = pts.map(() => 0);
+            showToast(`Đã thay thế bằng ${pts.length} điểm mới`, 'success');
+          } else {
+            pts.forEach((p) => { state.rawPoints.push(p); state.clusterIds.push(0); });
+            showToast(`Đã thêm ${pts.length} điểm vào dữ liệu`, 'success');
+          }
+          syncAfterDataChange(false);
+        });
+
+        document.getElementById('file-csv').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const pts = parseBulkCoordinates(ev.target.result);
+            if (pts.length === 0) {
+              showToast('Tệp CSV không chứa tọa độ 3D (x, y, z) hợp lệ.', 'error');
+              return;
+            }
+            const mode = document.querySelector('input[name="bulk-mode"]:checked').value;
+            if (mode === 'replace') {
+              state.rawPoints = pts;
+              state.clusterIds = pts.map(() => 0);
+            } else {
+              pts.forEach((p) => { state.rawPoints.push(p); state.clusterIds.push(0); });
+            }
+            syncAfterDataChange(false);
+            showToast(`Đã nạp ${pts.length} điểm từ ${file.name}`, 'success');
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-clear-all').addEventListener('click', () => {
+          state.rawPoints = [];
+          state.clusterIds = [];
+          state.hoveredIdx = -1;
+          state.selectedIdx = -1;
+          syncAfterDataChange(false);
+          showToast('Đã xóa toàn bộ điểm dữ liệu.', 'info');
+        });
+
+        // 5 bước & thanh trượt chiếu
+        document.querySelectorAll('.step-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            stopAutoPlay();
+            setStep(Number(btn.dataset.step));
+          });
+        });
+
+        document.getElementById('btn-prev').addEventListener('click', () => { stopAutoPlay(); setStep(state.step - 1); });
+        document.getElementById('btn-next').addEventListener('click', () => { stopAutoPlay(); setStep(state.step + 1); });
+
+        document.getElementById('btn-autoplay').addEventListener('click', () => {
+          if (state.autoPlay) {
+            stopAutoPlay();
+          } else {
+            state.autoPlay = true;
+            const btn = document.getElementById('btn-autoplay');
+            btn.textContent = '⏸ Tạm dừng';
+            btn.classList.add('btn-active');
+            if (state.step === 7) setStep(1);
+            state.autoPlayTimer = setInterval(() => setStep(state.step < 7 ? state.step + 1 : 1), 3000);
+          }
+        });
+
+        document.querySelectorAll('input[name="recon-k"]').forEach((el) => {
+          el.addEventListener('change', (e) => {
+            state.reconK = Number(e.target.value);
+            updateMathUI();
+          });
+        });
+
+        document.getElementById('slider-cum-thresh').addEventListener('input', (e) => {
+          state.cumThreshold = Number(e.target.value);
+          document.getElementById('lbl-cum-thresh').textContent = `${state.cumThreshold}%`;
+          renderScreePlot();
+        });
+
+        document.getElementById('btn-transform-new').addEventListener('click', () => {
+          const x = parseFloat(document.getElementById('nx').value);
+          const y = parseFloat(document.getElementById('ny').value);
+          const z = parseFloat(document.getElementById('nz').value);
+          if (![x, y, z].every(Number.isFinite)) {
+            showToast('Vui lòng nhập đủ tọa độ số hợp lệ cho điểm mới.', 'error');
+            return;
+          }
+          if (!state.hasValidPCA) {
+            showToast('Cần ít nhất 2 điểm dữ liệu để có mô hình PCA.', 'error');
+            return;
+          }
+          state.newPoint = { x, y, z };
+          updateMathUI();
+          showToast('Đã biến đổi điểm mới bằng μ, σ, V hiện có (không tính lại PCA).', 'success');
+        });
+
+        document.getElementById('btn-clear-new').addEventListener('click', () => {
+          state.newPoint = null;
+          updateMathUI();
+        });
+
+        document.getElementById('slider-proj').addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          state.projAmount = val / 100;
+          document.getElementById('lbl-proj').textContent = `${val}%`;
+          updateMathUI();
+        });
+
+        // Camera presets, Tự xoay, Đổi Theme & Chụp ảnh PNG
+        document.getElementById('btn-cam-3d').addEventListener('click', () => {
+          const c = V3.clone(centroidTarget());
+          startCameraTransition(V3.add(c, { x: 8.8, y: 7.0, z: 10.2 }), c);
+        });
+
+        document.getElementById('btn-cam-pc12').addEventListener('click', () => {
+          const c = V3.clone(centroidTarget());
+          const v3 = V3.norm(displayVecs()[2]);
+          startCameraTransition(V3.add(c, V3.scale(v3, 13.8)), c);
+        });
+
+        document.getElementById('btn-cam-pc1').addEventListener('click', () => {
+          const c = V3.clone(centroidTarget());
+          const v2 = V3.norm(displayVecs()[1]);
+          const v3 = V3.norm(displayVecs()[2]);
+          const dir = V3.norm(V3.add(V3.scale(v2, 0.7), V3.scale(v3, 0.7)));
+          startCameraTransition(V3.add(c, V3.scale(dir, 13.5)), c);
+        });
+
+        document.getElementById('btn-autorotate').addEventListener('click', (e) => {
+          state.autoRotate = !state.autoRotate;
+          e.currentTarget.classList.toggle('btn-active', state.autoRotate);
+        });
+
+        document.getElementById('btn-theme').addEventListener('click', () => {
+          state.theme = state.theme === 'light' ? 'dark' : 'light';
+          applyThemeToScene();
+        });
+
+        document.getElementById('btn-snapshot').addEventListener('click', () => {
+          const canvas = rendererMode === 'webgl' && threeCtx
+            ? threeCtx.renderer.domElement
+            : (canvas2dCtx ? canvas2dCtx.canvas : null);
+          if (!canvas) return;
+          try {
+            const out = document.createElement('canvas');
+            out.width = canvas.width;
+            out.height = canvas.height;
+            const octx = out.getContext('2d');
+            octx.fillStyle = getThemePalette().clearCss;
+            octx.fillRect(0, 0, out.width, out.height);
+            octx.drawImage(canvas, 0, 0);
+            const dataUrl = out.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `pca_3d_step${state.step}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('Đã lưu ảnh chụp 3D (.PNG)!', 'success');
+          } catch (err) {
+            showToast('Không thể chụp ảnh màn hình trên trình duyệt này.', 'error');
+          }
+        });
+
+        // Modal Xuất dữ liệu PCA
+        const modal = document.getElementById('export-modal');
+        document.getElementById('btn-open-export').addEventListener('click', () => {
+          modal.classList.add('open');
+          refreshExportPreview();
+        });
+        document.getElementById('btn-close-export').addEventListener('click', () => modal.classList.remove('open'));
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
+
+        document.querySelectorAll('input[name="exp-dim"], #exp-orig, #exp-err, #exp-meta, #exp-recon').forEach((el) => {
+          el.addEventListener('change', refreshExportPreview);
+        });
+
+        document.getElementById('btn-dl-csv').addEventListener('click', () => {
+          const dim = document.querySelector('input[name="exp-dim"]:checked').value;
+          downloadFile('\uFEFF' + makeCSVString(), `pca_reduced_${dim}d.csv`, 'text/csv;charset=utf-8;');
+          showToast('Đã tải xuống tệp CSV thành công!', 'success');
+        });
+
+        document.getElementById('btn-dl-json').addEventListener('click', () => {
+          const data = buildExportData();
+          const payload = { data: data.rows.map((r) => r.obj) };
+          if (data.incMeta) {
+            payload.pca_model = {
+              output_dimensions: data.dim,
+              z_score_standardized: state.zScore,
+              num_points: data.rows.length,
+              retained_variance_percent: Number(data.retained.toFixed(2)),
+              mse: Number(data.mse.toFixed(6)),
+              mean: [state.mean.x, state.mean.y, state.mean.z],
+              std: [state.std.x, state.std.y, state.std.z],
+              eigenvalues: state.eigenvalues,
+              eigenvectors: state.eigenvectors.map((v) => [v.x, v.y, v.z]),
+              covariance_normalization: '1/N (sklearn explained_variance_ dùng 1/(N-1))',
+              reconstruction_error_space: state.zScore ? 'z-score' : 'original_units'
+            };
+          }
+          downloadFile(JSON.stringify(payload, null, 2), `pca_reduced_${data.dim}d.json`, 'application/json');
+          showToast('Đã tải xuống tệp JSON thành công!', 'success');
+        });
+
+        document.getElementById('btn-copy-csv').addEventListener('click', () => {
+          const ta = document.createElement('textarea');
+          ta.value = makeCSVString();
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('Đã sao chép CSV vào bộ nhớ tạm!', 'success');
+          } catch (err) {
+            showToast('Không thể sao chép tự động, vui lòng dùng nút Tải xuống .CSV.', 'error');
+          }
+          ta.remove();
+        });
+      }
+
+      function bootstrap() {
+        const okWebGL = initThreeEngine();
+        if (!okWebGL) initCanvas2DEngine();
+
+        bindUIEvents();
+        resizeViewport();
+
+        if (typeof ResizeObserver !== 'undefined') {
+          new ResizeObserver(resizeViewport).observe(viewportEl);
+        }
+        window.addEventListener('resize', resizeViewport);
+
+        generatePresetDataset();
+        setStep(1);
+        applyThemeToScene();
+        requestAnimationFrame(animate);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+      } else {
+        bootstrap();
+      }
+    })();
+  </script>
+</body>
+</html>
