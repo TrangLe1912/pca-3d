@@ -23,12 +23,7 @@ The left plot shows PC1–PC3 from a single four-dimensional PCA and discards PC
 
 With Z-score, the first two PCs retain approximately 51.4056% variance, three retain 76.1396%, and 95% requires all four. Without Z-score these are approximately 89.9641%, 99.4314%, and k=3. This is an exploratory full-dataset illustration. Fit scaler and PCA on training data only when assessing a predictive model.
 
-The case study is framed as "when PCA does not help":
-
-- The four features are almost uncorrelated (max |r| ≈ 0.025). With Z-score the eigenvalues (1.037, 1.019, 0.989, 0.954) all lie inside the Marchenko–Pastur noise band for N = 6,607, d = 4 ([0.951, 1.050]), so PC directions are essentially arbitrary. The page shows the correlation matrix and a seeded 200-replicate bootstrap of PC direction angles, and warns against interpreting unstable coefficients.
-- Without Z-score each PC is nearly one original feature (PC1 ≈ Previous_Scores, PC2 ≈ Attendance, PC3 ≈ Hours_Studied, PC4 ≈ Sleep_Hours): the high retained variance comes from measurement scale.
-- Pearson correlation between each PC score and Exam_Score is shown post hoc; with Z-score PC3 has r ≈ 0.70 while PC1 has r ≈ −0.07, illustrating that variance ranking is not label relevance.
-- The 2D score plot uses equal scaling on both axes; the Exam_Score colour scale is clipped at the 1st–99th percentiles (one source row has Exam_Score = 101).
+The page shows evidence for students to interpret themselves, without stated conclusions: the Pearson correlation matrix of the four features, a seeded 200-replicate bootstrap of PC direction angles (median and 90th percentile), and the post-hoc Pearson correlation between each PC score and Exam_Score. Each step and the diagnostics card end with open reflection questions; no answers are embedded in the page. The 2D score plot uses equal scaling on both axes; the Exam_Score colour scale is clipped at the 1st–99th percentiles (one source row has Exam_Score = 101).
 
 Covariance and reconstruction SSE/N use population (1/N) normalization. Standard deviation matches StandardScaler's population convention; sklearn PCA explained_variance_ uses 1/(N-1), which does not alter explained variance ratios.
 

@@ -15,13 +15,12 @@
   // Thang màu cắt theo phân vị 1–99% để một vài giá trị cực trị (vd. Exam_Score = 101) không dồn màu
   const sortedExam=exam.slice().sort((a,b)=>a-b),q=p=>sortedExam[Math.round(p*(sortedExam.length-1))];
   const colorLo=q(0.01),colorHi=q(0.99),over100=exam.filter(x=>x>100).length;
-  const N=X.length,D=4,mpLo=(1-Math.sqrt(D/N))**2,mpHi=(1+Math.sqrt(D/N))**2;
+  const N=X.length,D=4;
   const fmtSigned=x=>(x<0?'− ':'+ ')+f(Math.abs(x));
   function pearson(a,b){const n=a.length;let ma=0,mb=0;for(let i=0;i<n;i++){ma+=a[i];mb+=b[i];}ma/=n;mb/=n;let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){const da=a[i]-ma,db=b[i]-mb;sab+=da*db;saa+=da*da;sbb+=db*db;}return saa>0&&sbb>0?sab/Math.sqrt(saa*sbb):0;}
   function pcExamCorr(m){return [0,1,2,3].map(j=>pearson(m.scores.map(s=>s[j]),exam));}
   const examCorr={raw:pcExamCorr(rawModel),z:pcExamCorr(scaledModel)};
   const corr=scaledModel.cov; // hiệp phương sai của Z-score (1/N) = ma trận tương quan Pearson
-  let maxAbsCorr=0;for(let i=0;i<D;i++)for(let j=i+1;j<D;j++)maxAbsCorr=Math.max(maxAbsCorr,Math.abs(corr[i][j]));
   // Bootstrap độ ổn định hướng PC (seed cố định để kết quả lặp lại được)
   const BOOT=200;
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -41,26 +40,13 @@
   }
   const stability=new Map();
   function getStability(m){if(!stability.has(m))stability.set(m,bootstrap(m));return stability.get(m);}
-  function verdict(p90){return p90<10?['ok','Ổn định']:p90<30?['mid','Tương đối']:['bad','Không ổn định'];}
-  function featureLikePCs(m){return m.vectors.map((v,j)=>{let i=0;v.forEach((x,k)=>{if(Math.abs(x)>Math.abs(v[i]))i=k;});return Math.abs(v[i])>0.95?`PC${j+1} ≈ ${features[i]}`:null;}).filter(Boolean);}
-  function structureNote(m){
-    if(m.standardize){
-      const inside=m.values.every(v=>v>=mpLo&&v<=mpHi);
-      const lam=m.values.map(v=>f(v,3)).join('; ');
-      return inside
-        ?`Đang bật Z-score: bốn λ (${lam}) đều nằm trong dải nhiễu Marchenko–Pastur [${f(mpLo,3)}; ${f(mpHi,3)}]. Đây là dải mà 4 cột hoàn toàn độc lập với N = ${N.toLocaleString('vi-VN')} cũng tạo ra. Không có hướng nào nổi trội: PCA không tìm thấy cấu trúc để nén, và hướng của các PC gần như tuỳ ý.`
-        :`Đang bật Z-score: λ = ${lam}. Có λ nằm ngoài dải nhiễu [${f(mpLo,3)}; ${f(mpHi,3)}], nên dữ liệu có cấu trúc tương quan đáng kể.`;
-    }
-    const like=featureLikePCs(m),vars=features.map((n,j)=>`${n} ${f(m.std[j]**2,1)}`).join(', ');
-    return `Đang tắt Z-score: ${like.length?like.join(', ')+'. ':''}PCA chủ yếu xếp lại các feature theo phương sai trong đơn vị đo (σ²: ${vars}). Tỷ lệ phương sai cao ở 2–3 PC đến từ thang đo, chưa phải từ cấu trúc ẩn. Đổi đơn vị (vd. phút thay vì giờ) sẽ đổi kết quả.`;
-  }
   const meta=[
-    {title:'Mỗi mẫu có bốn tọa độ',desc:'Bốn feature số của bộ dữ liệu: giờ học, chuyên cần, điểm trước và giờ ngủ. Bảng dưới là dữ liệu gốc; hai biểu đồ bên dưới chỉ là bản chiếu để quan sát, không phải không gian đầu vào 4D.',formula:'X = [Hours_Studied, Attendance, Previous_Scores, Sleep_Hours] ∈ ℝ^(N×4)',question:'Nếu chỉ vẽ ba feature gốc, mình đã bỏ qua thông tin gì?',answer:'Đã bỏ hoàn toàn feature thứ tư. PCA 4 chiều sử dụng cả bốn feature để tạo bốn PC; chọn ba PC là một phép giảm chiều khác với chọn ba cột gốc.'},
-    {title:'Dịch tâm và cân bằng thang đo',desc:'Dịch tâm luôn được thực hiện. Bật/tắt Z-score để quan sát hệ số PC, thứ tự phương sai và hình chiếu thay đổi. Đơn vị lớn có thể làm một feature chi phối khi không chuẩn hóa.',formula:'Dịch tâm: xᶜⱼ = xⱼ − μⱼ ; Z-score: zⱼ = (xⱼ − μⱼ) / σⱼ',question:'Vì sao Attendance và Sleep_Hours không nên được so sánh chỉ bằng độ lớn số đo?',answer:'Các biến có thang đo khác nhau. Chuẩn hóa đưa mỗi biến không hằng về phương sai 1; việc chọn chuẩn hóa vẫn cần căn cứ ý nghĩa và mục tiêu của bài toán.'},
-    {title:'Tìm đủ bốn trục PC',desc:'PCA tính ma trận hiệp phương sai 4×4 rồi tìm bốn hướng trực giao. PC1 giữ phương sai lớn nhất; mỗi PC tiếp theo giữ nhiều phương sai nhất trong không gian vuông góc với các PC trước.',formula:'C = Xᶜᵀ Xᶜ / N ; C vⱼ = λⱼ vⱼ ; scoreⱼ = Xᶜ vⱼ',question:'PC1 có phải là một feature gốc được đổi tên không?',answer:'Về định nghĩa, PC1 là tổ hợp tuyến tính của cả bốn feature đã xử lý; mỗi cột trong bảng hệ số là một eigenvector. Nhưng chỉ nên đọc dấu và độ lớn của hệ số khi các λ tách biệt rõ. Ở bộ dữ liệu này: bật Z-score thì bốn λ gần bằng nhau nên hướng PC gần như tuỳ ý; tắt Z-score thì mỗi PC gần trùng một feature gốc (PC1 ≈ Previous_Scores). Xem mục “Có nên diễn giải các PC không?”.'},
-    {title:'4D → 3D: đã bỏ một chiều',desc:'Hình bên trái dùng score PC1, PC2, PC3. Đây là bản chiếu từ bốn feature gốc, đã bỏ PC4. Xoay hình để quan sát; việc xoay camera không thay đổi PCA hay phần trăm phương sai.',formula:'T₃ = Xᶜ [v₁ v₂ v₃] ∈ ℝ^(N×3) ; mất mát trung bình = λ₄',question:'Hình 3D có giữ lại 100% thông tin của bốn feature không?',answer:'Chỉ khi phương sai của PC4 bằng 0. Đọc chỉ số “Mất khi 4D → 3D” để thấy mất mát thật của bộ dữ liệu này.'},
-    {title:'4D → 2D: hai tọa độ để quan sát',desc:'Hình bên phải chỉ giữ PC1 và PC2 từ cùng mô hình PCA 4 chiều. So sánh phần phương sai giữ lại với hình 3D. Màu điểm là thông tin đối chiếu sau PCA.',formula:'T₂ = Xᶜ [v₁ v₂] ∈ ℝ^(N×2) ; mất mát trung bình = λ₃ + λ₄',question:'Giữ 95% phương sai có bảo đảm dự đoán Needs_Support tốt không?',answer:'Không. PCA tối ưu phương sai của X, không sử dụng Exam_Score hoặc Needs_Support. Xem cột “r với Exam_Score” trong bảng phổ: PC giữ nhiều phương sai nhất không nhất thiết liên quan nhiều nhất tới điểm thi, và hình 2D có thể đã bỏ đúng thành phần hữu ích. Muốn kết luận khả năng dự đoán phải đánh giá mô hình trên tập kiểm tra.'},
-    {title:'Từ k PC tái tạo lại bốn feature',desc:'Chọn một điểm hoặc một số dòng gốc, thay đổi số PC dùng để tái tạo rồi so sánh giá trị gốc và x̂ trong bảng. Giữ đủ bốn PC cho phép khôi phục đến sai số làm tròn.',formula:'x̂ = μ + scale ⊙ Σⱼ₌₁ᵏ scoreⱼ vⱼ ; MSE = (1/N) Σᵢ ‖xᶜᵢ − x̂ᶜᵢ‖²',question:'Vì sao tái tạo bằng hai PC thường khác dữ liệu ban đầu?',answer:'Hai tọa độ PC3 và PC4 đã bị bỏ. Xấp xỉ đặt các score đó bằng 0; sau biến đổi ngược chỉ còn phần dữ liệu nằm trong không gian của hai PC đầu.'}
+    {title:'Mỗi mẫu có bốn tọa độ',desc:'Bốn feature số của bộ dữ liệu: giờ học, chuyên cần, điểm trước và giờ ngủ. Bảng dưới là dữ liệu gốc; hai biểu đồ bên dưới chỉ là bản chiếu để quan sát, không phải không gian đầu vào 4D.',formula:'X = [Hours_Studied, Attendance, Previous_Scores, Sleep_Hours] ∈ ℝ^(N×4)',question:'Nếu chỉ vẽ ba feature gốc, mình đã bỏ qua thông tin gì?'},
+    {title:'Dịch tâm và cân bằng thang đo',desc:'Dịch tâm luôn được thực hiện. Bật/tắt Z-score để quan sát hệ số PC, thứ tự phương sai và hình chiếu thay đổi. Đơn vị lớn có thể làm một feature chi phối khi không chuẩn hóa.',formula:'Dịch tâm: xᶜⱼ = xⱼ − μⱼ ; Z-score: zⱼ = (xⱼ − μⱼ) / σⱼ',question:'Vì sao Attendance và Sleep_Hours không nên được so sánh chỉ bằng độ lớn số đo?'},
+    {title:'Tìm đủ bốn trục PC',desc:'PCA tính ma trận hiệp phương sai 4×4 rồi tìm bốn hướng trực giao. PC1 giữ phương sai lớn nhất; mỗi PC tiếp theo giữ nhiều phương sai nhất trong không gian vuông góc với các PC trước.',formula:'C = Xᶜᵀ Xᶜ / N ; C vⱼ = λⱼ vⱼ ; scoreⱼ = Xᶜ vⱼ',question:'PC1 có phải là một feature gốc được đổi tên không?'},
+    {title:'4D → 3D: đã bỏ một chiều',desc:'Hình bên trái dùng score PC1, PC2, PC3. Đây là bản chiếu từ bốn feature gốc, đã bỏ PC4. Xoay hình để quan sát; việc xoay camera không thay đổi PCA hay phần trăm phương sai.',formula:'T₃ = Xᶜ [v₁ v₂ v₃] ∈ ℝ^(N×3) ; mất mát trung bình = λ₄',question:'Hình 3D có giữ lại 100% thông tin của bốn feature không?'},
+    {title:'4D → 2D: hai tọa độ để quan sát',desc:'Hình bên phải chỉ giữ PC1 và PC2 từ cùng mô hình PCA 4 chiều. So sánh phần phương sai giữ lại với hình 3D. Màu điểm là thông tin đối chiếu sau PCA.',formula:'T₂ = Xᶜ [v₁ v₂] ∈ ℝ^(N×2) ; mất mát trung bình = λ₃ + λ₄',question:'Giữ 95% phương sai có bảo đảm dự đoán Needs_Support tốt không?'},
+    {title:'Từ k PC tái tạo lại bốn feature',desc:'Chọn một điểm hoặc một số dòng gốc, thay đổi số PC dùng để tái tạo rồi so sánh giá trị gốc và x̂ trong bảng. Giữ đủ bốn PC cho phép khôi phục đến sai số làm tròn.',formula:'x̂ = μ + scale ⊙ Σⱼ₌₁ᵏ scoreⱼ vⱼ ; MSE = (1/N) Σᵢ ‖xᶜᵢ − x̂ᶜᵢ‖²',question:'Vì sao tái tạo bằng hai PC thường khác dữ liệu ban đầu?'}
   ];
   function cum(k){return model.ratios.slice(0,k).reduce((a,b)=>a+b,0);}
   function mse(k){return model.values.slice(k).reduce((a,b)=>a+b,0);}
@@ -70,13 +56,13 @@
   function drawIndices(){return indices.includes(selected)?indices:indices.concat(selected);}
   function tableOf(header,body){return '<table><thead><tr>'+header.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>';}
   function stage(){
-    const m=meta[step];$('step-label').textContent=`Bước ${step+1} / 6`;$('step-title').textContent=m.title;$('step-desc').textContent=m.desc;$('step-formula').textContent=m.formula;$('step-question').textContent=m.question;$('step-answer').textContent=m.answer;$('answer').open=false;
+    const m=meta[step];$('step-label').textContent=`Bước ${step+1} / 6`;$('step-title').textContent=m.title;$('step-desc').textContent=m.desc;$('step-formula').textContent=m.formula;$('step-question').textContent=m.question;
     document.querySelectorAll('[data-step]').forEach(b=>{const active=+b.dataset.step===step;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
     $('prev').disabled=step===0;$('next').disabled=step===5;
     if(step===0){$('stage-extra').className='table-wrap';$('stage-extra').innerHTML=tableOf(['Dòng',...features,'Exam_Score*'],rows.slice(0,5).map(r=>r.map(x=>String(x))))+'<p class="small">* Exam_Score chỉ là thông tin đối chiếu, không đưa vào X. Đây là năm dòng đầu của dữ liệu nguồn.</p>';}
-    else if(step===1){$('stage-extra').className='note';$('stage-extra').textContent=(model.standardize?'Đang bật Z-score: phương sai của mỗi feature đưa vào PCA bằng 1, tổng phương sai bằng 4.':'Đang tắt Z-score: vẫn dịch tâm nhưng giữ thang đo gốc. Xem bảng trước/sau chuẩn hóa ở cuối trang.')+` Lưu ý: tương quan lớn nhất giữa hai feature chỉ là |r| = ${f(maxAbsCorr)}, nên bốn feature gần như độc lập (xem ma trận tương quan ở mục “Có nên diễn giải các PC không?”).`;}
-    else if(step===2){$('stage-extra').className='note warning';$('stage-extra').textContent='Giữ đủ 4 PC chỉ đổi hệ tọa độ: giữ 100% phương sai. '+structureNote(model);}
-    else{$('stage-extra').className='note';const k=step===3?3:step===4?2:+$('recon-k').value;const ec=model.standardize?examCorr.z:examCorr.raw;let extra='';if(step===4){extra=' Tương quan với Exam_Score: '+ec.map((r,j)=>`PC${j+1} ${f(r,2)}`).join(' · ')+'. Hình này giữ PC1–PC2'+(Math.max(Math.abs(ec[2]),Math.abs(ec[3]))>Math.max(Math.abs(ec[0]),Math.abs(ec[1]))?', nhưng PC liên quan nhiều nhất tới điểm thi đã bị bỏ.':'.')+(model.standardize?' Vì các λ gần bằng nhau, việc hướng đó rơi vào PC nào cũng mang tính ngẫu nhiên.':'');}$('stage-extra').textContent=`Giữ ${k} PC → ${pct(cum(k))} phương sai; mất ${pct(1-cum(k))}. MSE trong không gian ${model.standardize?'đã chuẩn hóa':'đã dịch tâm'} = ${f(mse(k),4)}.`+extra;}
+    else if(step===1){$('stage-extra').className='note';$('stage-extra').textContent=(model.standardize?'Đang bật Z-score: phương sai của mỗi feature đưa vào PCA bằng 1, tổng phương sai bằng 4.':'Đang tắt Z-score: vẫn dịch tâm nhưng giữ thang đo gốc. Xem bảng trước/sau chuẩn hóa ở cuối trang.')}
+    else if(step===2){$('stage-extra').className='note';$('stage-extra').textContent='Giữ đủ 4 PC chỉ đổi hệ tọa độ: giữ 100% phương sai. Hai biểu đồ chỉ vẽ một phần của hệ tọa độ này. Xem đủ 4 eigenvector ở bảng hệ số và mục “Kiểm tra trước khi diễn giải” bên dưới.';}
+    else{$('stage-extra').className='note';const k=step===3?3:step===4?2:+$('recon-k').value;const ec=model.standardize?examCorr.z:examCorr.raw;let extra='';if(step===4){extra=' Tương quan với Exam_Score: '+ec.map((r,j)=>`PC${j+1} ${f(r,2)}`).join(' · ')+'.';}$('stage-extra').textContent=`Giữ ${k} PC → ${pct(cum(k))} phương sai; mất ${pct(1-cum(k))}. MSE trong không gian ${model.standardize?'đã chuẩn hóa':'đã dịch tâm'} = ${f(mse(k),4)}.`+extra;}
   }
   function analysis(){
     $('row-count').textContent=rows.length.toLocaleString('vi-VN');$('keep3').textContent=pct(cum(3));$('keep2').textContent=pct(cum(2));$('loss3').textContent=pct(model.ratios[3]);
@@ -97,21 +83,7 @@
     const st=getStability(model);
     $('boot-b').textContent=BOOT;
     $('corr-table').innerHTML=tableOf(['',...features],corr.map((r,i)=>[features[i],...r.map((x,j)=>i===j?'1':f(x))]));
-    $('corr-note').textContent=`Tương quan lớn nhất giữa hai feature khác nhau: |r| = ${f(maxAbsCorr)}. Ma trận gần như ma trận đơn vị. Ma trận này không đổi khi bật/tắt Z-score.`;
-    $('stab-table').innerHTML=tableOf(['PC','λ','Góc lệch trung vị','Góc lệch P90','Đánh giá'],st.map((x,j)=>{const [cls,txt]=verdict(x.p90);return [`PC${j+1}`,f(model.values[j],4),f(x.median,1)+'°',f(x.p90,1)+'°',`<span class="${cls}">${txt}</span>`];}));
-    $('structure-note').textContent=structureNote(model);
-    const unstable=st.map((x,j)=>x.p90>=30?`PC${j+1}`:null).filter(Boolean);
-    $('coeff-warning').hidden=!unstable.length;
-    $('coeff-warning').textContent=unstable.length?`Cảnh báo: hướng của ${unstable.join(', ')} không ổn định khi lấy mẫu lại (góc lệch P90 ≥ 30°). Các λ gần bằng nhau nên hệ số ở những cột này chủ yếu là nhiễu; không nên diễn giải dấu hay độ lớn.`:'';
-    const z=examCorr.z,top=z.reduce((b,r,j)=>Math.abs(r)>Math.abs(z[b])?j:b,0);
-    $('lessons').innerHTML=[
-      `<strong>Dữ liệu gần như không tương quan thì PCA không nén được.</strong> Tương quan giữa các feature chỉ tới |r| = ${f(maxAbsCorr)}. Khi bật Z-score, bốn λ ≈ 1 (${scaledModel.values.map(v=>f(v,3)).join('; ')}), 2 PC chỉ giữ ${pct(scaledModel.ratios[0]+scaledModel.ratios[1])} và phải giữ cả 4 PC mới đạt 95%.`,
-      `<strong>Phương sai cao nhờ thang đo không phải là cấu trúc.</strong> Khi tắt Z-score, 2 PC giữ ${pct(rawModel.ratios[0]+rawModel.ratios[1])}, nhưng chỉ vì ${featureLikePCs(rawModel).slice(0,2).join(' và ')}: đó là hai feature có phương sai lớn nhất trong đơn vị gốc.`,
-      `<strong>Hệ số chỉ đáng đọc khi λ tách biệt.</strong> Khi bật Z-score, hướng PC1 lệch trung vị ${f(getStability(scaledModel)[0].median,1)}° giữa các lần lấy mẫu lại. Diễn giải “PC1 nghĩa là…” ở đây là diễn giải nhiễu.`,
-      `<strong>PC giữ nhiều phương sai không chắc là PC hữu ích.</strong> Khi bật Z-score, PC${top+1} có r = ${f(z[top],2)} với Exam_Score, trong khi PC1 chỉ có r = ${f(z[0],2)}${top>=2?'; hình 2D (PC1×PC2) đã bỏ thành phần này':''}. PCA không dùng nhãn, nên giảm chiều trước khi học có giám sát có thể làm mất tín hiệu.`,
-      `<strong>So sánh với mô phỏng hình học.</strong> Ở preset “Ellipsoid nghiêng”, các λ chênh lệch rõ nên PCA nén tốt và trục PC ổn định. Trước khi dùng PCA, hãy xem ma trận tương quan và phổ λ.`,
-      `<strong>Ghi chú về nguồn dữ liệu.</strong> Các feature gần như độc lập; Attendance và Previous_Scores phân bố gần như đều trên toàn khoảng giá trị (thấy rõ dạng hình chữ nhật trên hình 2D khi tắt Z-score). Đây là dấu hiệu thường gặp của dữ liệu mô phỏng (synthetic); bộ dữ liệu Kaggle này nên được xem là dữ liệu để luyện tập, không phải bằng chứng về sinh viên thật.`
-    ].map(x=>'<li>'+x+'</li>').join('');
+    $('stab-table').innerHTML=tableOf(['PC','λ','Góc lệch trung vị','Góc lệch P90'],st.map((x,j)=>[`PC${j+1}`,f(model.values[j],4),f(x.median,1)+'°',f(x.p90,1)+'°']));
   }
   function inspector(){
     const r=rows[selected],k=+$('recon-k').value,hat=PCAMath.reconstruct(model,selected,k);
