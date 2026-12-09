@@ -1245,7 +1245,7 @@
               <a href="student.html" class="preset-btn" style="display:block;text-decoration:none;border-color:var(--pc1);background:rgba(4,120,87,.08);">★ Case study Student Performance · 4 feature → 3D / 2D</a>
               <button class="preset-btn active" data-preset="ellipsoid">1. Ellipsoid nghiêng 3D (Tương quan)</button>
               <button class="preset-btn" data-preset="plane">2. Đĩa phẳng nghiêng (Gần 2D)</button>
-              <button class="preset-btn" data-preset="iris">3. Dữ liệu thực tế Iris 3D (3 loài hoa)</button>
+              <button class="preset-btn" data-preset="iris">3. Dữ liệu thực tế Iris 3D (3 loài × 20 mẫu đầu)</button>
               <button class="preset-btn" data-preset="scale_bias">4. Thang đo lệch (Scale Bias — X ×10)</button>
               <button class="preset-btn" data-preset="clusters">5. Ba cụm phân tách (3 Clusters)</button>
               <button class="preset-btn" data-preset="outliers">6. Hình cầu nhiễu & điểm ngoại lai</button>
@@ -1541,7 +1541,7 @@
         <div id="tab-charts" class="panel-body">
           <div class="card" style="border-color: var(--pc1);">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px;">
-              <span id="info-step-badge" class="mono" style="font-size:10.5px;font-weight:800;color:var(--pc1);text-transform:uppercase;">Bước 1 / 5</span>
+              <span id="info-step-badge" class="mono" style="font-size:10.5px;font-weight:800;color:var(--pc1);text-transform:uppercase;">Bước 1 / 7</span>
               <span id="info-step-tag" style="font-size:10.5px;font-weight:700;color:var(--text-sub);">3D Gốc</span>
             </div>
             <div id="info-step-title" style="font-weight:800;font-size:13px;color:var(--text-main);">Dữ liệu gốc</div>
@@ -1559,7 +1559,7 @@
               <div id="metric-retained" class="metric-val" style="color:var(--pc1);">100.0%</div>
             </div>
             <div class="metric-card">
-              <div class="metric-label">MSE</div>
+              <div id="metric-mse-label" class="metric-label">MSE</div>
               <div id="metric-mse" class="metric-val" style="color:var(--danger);">0.000</div>
             </div>
             <div class="metric-card">
@@ -1591,7 +1591,7 @@
             </div>
             <canvas id="biplot-canvas" class="chart-canvas" height="215" style="cursor:crosshair;"></canvas>
             <div style="font-size:11px;font-weight:600;color:var(--text-body);margin-top:5px;">
-              Mũi tên <span style="color:#dc2626;font-weight:800;">X</span>, <span style="color:#15803d;font-weight:800;">Y</span>, <span style="color:#1d4ed8;font-weight:800;">Z</span> là hệ số tải (loading = vⱼ·√λⱼ): độ dài và hướng cho biết biến gốc đóng góp bao nhiêu vào PC1, PC2. Ngôi sao tím là điểm mới (nếu có).
+              Mũi tên <span style="color:#dc2626;font-weight:800;">X</span>, <span style="color:#15803d;font-weight:800;">Y</span>, <span style="color:#1d4ed8;font-weight:800;">Z</span> là hệ số tải (loading = vⱼ·√λⱼ): hướng cho biết biến gốc gắn với PC1, PC2 ra sao. Khi bật Z-score, loading chính là tương quan giữa biến gốc và PC. Mũi tên đã được co giãn chung cho vừa khung, nên chỉ so sánh độ dài giữa các mũi tên với nhau. Ngôi sao tím là điểm mới (nếu có).
             </div>
           </div>
         </div>
@@ -1881,7 +1881,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         return Math.max(min, Math.min(max, val));
       }
 
-      // Bộ dữ liệu thực tế Iris 3D (60 mẫu đại diện: Sepal Length, Petal Length, Petal Width)
+      // Bộ dữ liệu thực tế Iris 3D (20 mẫu đầu của mỗi loài trong bộ Iris gốc, 60 mẫu: Sepal Length, Petal Length, Petal Width)
       const IRIS_SAMPLES = [
         [5.1,1.4,0.2,0],[4.9,1.4,0.2,0],[4.7,1.3,0.2,0],[4.6,1.5,0.2,0],[5.0,1.4,0.2,0],
         [5.4,1.7,0.4,0],[4.6,1.4,0.3,0],[5.0,1.5,0.2,0],[4.4,1.4,0.2,0],[4.9,1.5,0.1,0],
@@ -3728,8 +3728,8 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         ctx.setLineDash([]);
         ctx.fillStyle = pal.isLight ? '#7c3aed' : '#a78bfa';
         ctx.font = 'bold 9.5px monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(`${thr}%`, padL + 2, yThr - 3);
+        ctx.textAlign = 'right';
+        ctx.fillText(`ngưỡng ${thr}%`, w - padR - 2, yThr + 11);
         ctx.restore();
 
         const kEl = document.getElementById('k-suggest');
@@ -4064,6 +4064,13 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         }
         document.getElementById('metric-retained').textContent = `${retained.toFixed(1)}%`;
         document.getElementById('metric-mse').textContent = mse.toFixed(3);
+        // Bước 7 + Z-score: MSE đo trong đơn vị gốc (sau khi nhân lại σ) nên khác λ (đo trong không gian Z-score)
+        const mseRawUnits = state.hasValidPCA && state.step === 7 && state.zScore;
+        const mseLbl = document.getElementById('metric-mse-label');
+        mseLbl.textContent = mseRawUnits ? 'MSE (gốc)' : 'MSE';
+        mseLbl.title = mseRawUnits
+          ? 'Sai số tái tạo đo trong đơn vị gốc của X, Y, Z. Trong không gian Z-score, MSE vẫn bằng tổng các λ bị bỏ (xem mục Kiểm chứng).'
+          : '';
 
         // Kiểm chứng định lý (cả MSE và Σ đều dùng 1/N nên khớp chính xác tuyệt đối)
         const mse2 = computeEmpiricalMSE(2, 1.0);
@@ -4175,7 +4182,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         document.getElementById('info-step-title').textContent = meta.title;
         let desc = meta.desc;
         if (state.step === 7 && state.zScore) {
-          desc += ' Đang bật Z-score: trục PC bị ẩn ở bước này vì sau khi nhân lại σ, các trục không còn vuông góc trong đơn vị gốc.';
+          desc += ' Đang bật Z-score: trục PC bị ẩn ở bước này vì sau khi nhân lại σ, các trục không còn vuông góc trong đơn vị gốc. Ô “MSE (gốc)” ở bước này đo trong đơn vị gốc, nên khác λ của phần bị bỏ (λ đo trong không gian Z-score).';
         }
         document.getElementById('info-step-desc').textContent = desc;
         document.getElementById('info-step-formula').textContent = meta.formula || '';
@@ -4430,6 +4437,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
             note.innerHTML = 'Đang tắt: PCA tính trên <strong>Ma trận hiệp phương sai</strong> (nhạy với đơn vị đo). Bật lên để chuyển sang <strong>Ma trận tương quan</strong>.';
           }
           syncAfterDataChange(true);
+          if (state.step === 7) setStep(7);
         });
 
         document.getElementById('btn-scale-x').addEventListener('click', () => {
