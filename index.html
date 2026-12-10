@@ -1218,7 +1218,7 @@
     <nav class="learning-nav" aria-label="Học liệu PCA">
       <span class="learning-label">HỌC LIỆU PCA</span>
       <a class="btn btn-primary" href="./" aria-current="page">01 · Mô phỏng 3D</a>
-      <a class="btn btn-solid-emerald" href="hand-calculation.html">02 · PCA TÍNH TAY (8 bước) →</a>
+      <a class="btn btn-solid-emerald" href="hand-calculation.html">02 · PCA TÍNH TAY (5 bước) →</a>
       <a class="btn" href="student.html">03 · Student Performance</a>
     </nav>
 
@@ -1241,7 +1241,7 @@
           <div>
             <div class="section-label">Bộ dữ liệu mẫu & thực tế</div>
             <div class="preset-list" id="preset-list">
-              <a href="hand-calculation.html" class="preset-btn" style="display:block;text-decoration:none;border-color:var(--pc1);background:rgba(4,120,87,.08);">✎ PCA tính tay · 8 bước</a>
+              <a href="hand-calculation.html" class="preset-btn" style="display:block;text-decoration:none;border-color:var(--pc1);background:rgba(4,120,87,.08);">✎ PCA tính tay · 5 bước</a>
               <a href="student.html" class="preset-btn" style="display:block;text-decoration:none;border-color:var(--pc1);background:rgba(4,120,87,.08);">★ Case study Student Performance · 4 feature → 3D / 2D</a>
               <button class="preset-btn active" data-preset="ellipsoid">1. Ellipsoid nghiêng 3D (Tương quan)</button>
               <button class="preset-btn" data-preset="plane">2. Đĩa phẳng nghiêng (Gần 2D)</button>
@@ -1646,24 +1646,32 @@
           </div>
 
           <div class="card" style="border-color:var(--violet);">
-            <div class="section-label" style="color:var(--violet);">Công thức PCA (tóm tắt)</div>
-            <div class="formula-box" style="margin-top:0;">1. Trung bình:  μ = (1/N) Σᵢ xᵢ
-   Z-score (tuỳ chọn):  x′ = (x − μ) / σ
-2. Hiệp phương sai:  Σ = (1/N) X_cᵀ X_c
-   (sklearn dùng 1/(N−1); tỷ lệ % không đổi)
-3. Bài toán:  max vᵀΣv  với  ‖v‖ = 1
-   Lagrange ⇒  Σv = λv ,  λ₁ ≥ λ₂ ≥ λ₃
-4. Tỷ lệ giải thích:  λⱼ / (λ₁+λ₂+λ₃)
-5. Xoay sang hệ PC:  Z = X_c V ,  VᵀV = I
-6. Giảm chiều:  Z_k = X_c V_k
-7. Tái tạo:  X̂ = μ + σ ⊙ (Z_k V_kᵀ)
-8. Sai số:  MSE = Σ_{j>k} λⱼ
-Lưu ý: dấu của vⱼ là tuỳ ý (v và −v đều đúng),
-nên kết quả có thể ngược dấu so với sklearn.</div>
+            <div class="section-label" style="color:var(--violet);">Công thức PCA theo 5 bước (khớp slide)</div>
+            <div class="formula-box" style="margin-top:0;">Bước 1 · Chuẩn bị dữ liệu
+  X_c = X − μ ,  μ = (1/N) Σᵢ xᵢ
+  Khác đơn vị:  x′ = (x − μ) / σ
+Bước 2 · Hiệp phương sai
+  C = (1/N) X_cᵀ X_c
+  (sklearn: 1/(N−1), tỷ lệ % như cũ)
+Bước 3 · Thành phần chính
+  C v = λ v ,  ‖v‖ = 1
+  λ₁ ≥ λ₂ ≥ λ₃
+  v: hướng · λ: phương sai
+Bước 4 · Toạ độ trên PC1
+  z₁ = w₁x₁ + w₂x₂ + w₃x₃
+  (w₁, w₂, w₃) = v₁ ;  Z = X_c V
+Bước 5 · Chọn k, giảm chiều
+  (λ₁+…+λ_k) / Σλ ≥ 95%
+  Z_k = X_c V_k
+Thêm · Tái tạo và sai số
+  X̂ = μ + σ ⊙ (Z_k V_kᵀ)
+  MSE = Σ_{j>k} λⱼ
+Dấu của vⱼ tuỳ ý (v, −v đều đúng),
+có thể ngược dấu so với sklearn.</div>
           </div>
 
           <div class="card">
-            <div id="cov-title" class="section-label">Ma trận hiệp phương sai (Σ 3×3)</div>
+            <div id="cov-title" class="section-label">Ma trận hiệp phương sai (C 3×3)</div>
             <div id="cov-grid" class="cov-grid"></div>
           </div>
 
@@ -1704,13 +1712,13 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         </div>
 
         <div class="step-pills" id="step-pills">
-          <button class="step-pill active" data-step="1" title="1. Dữ liệu gốc"><span class="sp-long">1. Dữ liệu gốc</span><span class="sp-short">1. Gốc</span></button>
-          <button class="step-pill" data-step="2" title="2. Dịch tâm / Z-score"><span class="sp-long">2. Dịch tâm / Z-score</span><span class="sp-short">2. Dịch tâm</span></button>
-          <button class="step-pill" data-step="3" title="3. Trục PC1–PC3"><span class="sp-long">3. Trục PC1–PC3</span><span class="sp-short">3. Trục PC</span></button>
-          <button class="step-pill" data-step="4" title="4. Xoay sang hệ PC"><span class="sp-long">4. Xoay sang hệ PC</span><span class="sp-short">4. Xoay</span></button>
-          <button class="step-pill" data-step="5" title="5. Chiếu 2D (PC1–PC2)"><span class="sp-long">5. Chiếu 2D (PC1–PC2)</span><span class="sp-short">5. Chiếu 2D</span></button>
-          <button class="step-pill" data-step="6" title="6. Chiếu 1D (PC1)"><span class="sp-long">6. Chiếu 1D (PC1)</span><span class="sp-short">6. Chiếu 1D</span></button>
-          <button class="step-pill" data-step="7" title="7. Tái tạo x̂"><span class="sp-long">7. Tái tạo x̂</span><span class="sp-short">7. Tái tạo</span></button>
+          <button class="step-pill active" data-step="1" title="1. Dữ liệu gốc · ứng với slide: Bước 1"><span class="sp-long">1. Dữ liệu gốc</span><span class="sp-short">1. Gốc</span></button>
+          <button class="step-pill" data-step="2" title="2. Dịch tâm / Z-score · ứng với slide: Bước 1"><span class="sp-long">2. Dịch tâm / Z-score</span><span class="sp-short">2. Dịch tâm</span></button>
+          <button class="step-pill" data-step="3" title="3. Trục PC1–PC3 · ứng với slide: Bước 2–3"><span class="sp-long">3. Trục PC1–PC3</span><span class="sp-short">3. Trục PC</span></button>
+          <button class="step-pill" data-step="4" title="4. Xoay sang hệ PC · ứng với slide: Bước 4"><span class="sp-long">4. Xoay sang hệ PC</span><span class="sp-short">4. Xoay</span></button>
+          <button class="step-pill" data-step="5" title="5. Chiếu 2D (PC1–PC2) · ứng với slide: Bước 5, k = 2"><span class="sp-long">5. Chiếu 2D (PC1–PC2)</span><span class="sp-short">5. Chiếu 2D</span></button>
+          <button class="step-pill" data-step="6" title="6. Chiếu 1D (PC1) · ứng với slide: Bước 5, k = 1"><span class="sp-long">6. Chiếu 1D (PC1)</span><span class="sp-short">6. Chiếu 1D</span></button>
+          <button class="step-pill" data-step="7" title="7. Tái tạo x̂ · ứng với slide: mở rộng"><span class="sp-long">7. Tái tạo x̂</span><span class="sp-short">7. Tái tạo</span></button>
         </div>
 
         <div id="proj-slider-wrap" class="proj-slider-wrap">
@@ -1989,42 +1997,49 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
       // =======================================================================
       const STEP_META = {
         1: {
+          slide: 'Bước 1',
           tag: '3D Gốc',
           title: 'Dữ liệu gốc trong không gian 3D',
           desc: 'Đám mây điểm ban đầu trong không gian 3D. Hạt vàng sáng biểu thị trọng tâm (vector trung bình μ).',
           formula: 'X ∈ ℝ^(N×3) ,  μ = (1/N) Σᵢ xᵢ'
         },
         2: {
+          slide: 'Bước 1',
           tag: 'Chuẩn hóa',
           title: 'Dịch về tâm O(0,0,0) / Chuẩn hóa Z-score',
           desc: 'Trừ đi vector trung bình μ (và chia cho độ lệch chuẩn σ nếu bật Z-score) để đưa trọng tâm về gốc tọa độ.',
           formula: 'X_c = X − 1μᵀ    (Z-score: x′ = (x − μ) / σ)'
         },
         3: {
+          slide: 'Bước 2–3',
           tag: 'Trục chính',
           title: 'Tìm trục chính PC1, PC2, PC3 & Ellipsoid 2σ',
           desc: 'Phân rã trị riêng ma trận hiệp phương sai tìm 3 trục trực giao: PC1 (phương sai lớn nhất), PC2 và PC3. Bán trục ellipsoid = 2√λⱼ.',
-          formula: 'Σ = (1/N) X_cᵀX_c ;  Σvⱼ = λⱼvⱼ ,  λ₁ ≥ λ₂ ≥ λ₃'
+          formula: 'C = (1/N) X_cᵀX_c ;  C vⱼ = λⱼ vⱼ ,  λ₁ ≥ λ₂ ≥ λ₃'
         },
         4: {
+          slide: 'Bước 4',
           tag: 'Đổi hệ trục',
           title: 'Xoay dữ liệu sang hệ tọa độ PC: Z = X_c·V',
           desc: 'PCA trước hết là một phép xoay. Khoảng cách giữa các điểm giữ nguyên, chỉ hệ trục thay đổi. Xoay 100% thì PC1 trùng trục X, PC2 trùng Y, PC3 trùng Z, và tọa độ mỗi điểm chính là điểm số z = (z₁, z₂, z₃). Bước này chưa mất thông tin: MSE = 0.',
-          formula: 'zᵢ = Vᵀxᵢ   (VᵀV = I  ⇒  ‖zᵢ‖ = ‖xᵢ‖)'
+          formula: 'z₁ = w₁x₁ + w₂x₂ + w₃x₃ (w = v₁)\nzᵢ = Vᵀxᵢ ,  VᵀV = I'
         },
         5: {
+          slide: 'Bước 5 (k = 2)',
           tag: 'Giảm 3D → 2D',
           title: 'Chiếu vuông góc xuống mặt phẳng PC1–PC2',
           desc: 'Loại bỏ chiều PC3 ít thông tin nhất. Các đoạn màu đỏ biểu diễn sai số tái tạo của từng điểm.',
           formula: 'x̂ᵢ = V₂V₂ᵀxᵢ ;  MSE = (1/N) Σ‖xᵢ − x̂ᵢ‖² = λ₃'
         },
         6: {
+          slide: 'Bước 5 (k = 1)',
           tag: 'Giảm 3D → 1D',
           title: 'Chiếu vuông góc xuống đường thẳng PC1',
           desc: 'Nén toàn bộ dữ liệu xuống trục chính duy nhất PC1. Sai số tăng lên do bỏ cả phương PC2 và PC3.',
           formula: 'x̂ᵢ = v₁v₁ᵀxᵢ ;  MSE = λ₂ + λ₃'
         },
         7: {
+          slide: 'mở rộng',
           tag: 'Tái tạo',
           title: 'Tái tạo về không gian gốc: x̂ = μ + V_k·z_k',
           desc: 'Đưa dữ liệu đã nén về lại đơn vị và vị trí ban đầu (inverse_transform): nhân lại σ nếu bật Z-score, rồi cộng μ. Đoạn đỏ nối điểm gốc với điểm tái tạo. Chọn k = 2 hoặc k = 1 ở thanh dưới.',
@@ -2522,7 +2537,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
           synthControls.style.opacity = '0.45';
           synthControls.style.pointerEvents = 'none';
           for (const row of IRIS_SAMPLES) {
-            pts.push({ x: row[0] - 4.0, y: row[1] - 2.0, z: row[2] }); // chỉ dịch, không co giãn: giữ nguyên Σ của dữ liệu thật
+            pts.push({ x: row[0] - 4.0, y: row[1] - 2.0, z: row[2] }); // chỉ dịch, không co giãn: giữ nguyên C của dữ liệu thật
             clusters.push(row[3]);
           }
         } else {
@@ -4072,7 +4087,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
           ? 'Sai số tái tạo đo trong đơn vị gốc của X, Y, Z. Trong không gian Z-score, MSE vẫn bằng tổng các λ bị bỏ (xem mục Kiểm chứng).'
           : '';
 
-        // Kiểm chứng định lý (cả MSE và Σ đều dùng 1/N nên khớp chính xác tuyệt đối)
+        // Kiểm chứng định lý (cả MSE và C đều dùng 1/N nên khớp chính xác tuyệt đối)
         const mse2 = computeEmpiricalMSE(2, 1.0);
         const mse1 = computeEmpiricalMSE(1, 1.0);
         document.getElementById('ver-2d').textContent = `${mse2.toFixed(3)} = λ₃ (${l3.toFixed(3)})`;
@@ -4080,7 +4095,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
 
         document.getElementById('cov-title').textContent = state.zScore
           ? 'Ma trận tương quan (Correlation 3×3)'
-          : 'Ma trận hiệp phương sai (Σ 3×3)';
+          : 'Ma trận hiệp phương sai (C 3×3)';
         const covEl = document.getElementById('cov-grid');
         covEl.innerHTML = '';
         for (let r = 0; r < 3; r++) {
@@ -4178,7 +4193,7 @@ nên kết quả có thể ngược dấu so với sklearn.</div>
         state.step = clamp(s, 1, 7);
         const meta = STEP_META[state.step];
         document.getElementById('info-step-badge').textContent = `Bước ${state.step} / 7`;
-        document.getElementById('info-step-tag').textContent = meta.tag;
+        document.getElementById('info-step-tag').textContent = meta.slide ? `${meta.tag} · Slide: ${meta.slide}` : meta.tag;
         document.getElementById('info-step-title').textContent = meta.title;
         let desc = meta.desc;
         if (state.step === 7 && state.zScore) {

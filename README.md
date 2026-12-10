@@ -2,7 +2,8 @@
 
 Live site: https://trangle1912.github.io/pca-3d/
 
-- `index.html`: original geometric 3D simulation.
+- `index.html`: original geometric 3D simulation. Each of the 7 on-screen steps is labelled with the matching step of the 5-step PCA outline used in the lecture slides (Bước 1 chuẩn hoá · 2 ma trận C · 3 Cv = λv · 4 toạ độ z · 5 chọn k).
+- `hand-calculation.html`: worked 2-feature example, organised in the same 5 steps; the determinant/characteristic-equation derivation is an optional extension.
 - `student.html`: Student Performance Factors case study, using four numeric features: Hours_Studied, Attendance, Previous_Scores, Sleep_Hours.
 - `student-data.js`: all 6,607 source rows, restricted to those four features, source row number, and Exam_Score metadata. No generated or synthetic samples.
 - `pca-math.js`: symmetric eigendecomposition, population covariance, PCA scores and inverse reconstruction.
